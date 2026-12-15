@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<script>/* 線上版 AI 存取碼（由 deploy_sync.py 自動加入） */
+(function(){const f=window.fetch.bind(window);
+window.fetch=async function(u,o){o=o||{};
+ if(typeof u==='string'&&u.split('?')[0]==='/api/ai'){
+  let c=localStorage.getItem('aiAccessCode');
+  if(!c){c=(prompt('請輸入 AI 存取碼（向平台管理者索取）')||'').trim();if(!c)throw new Error('需要存取碼才能使用 AI 功能。');localStorage.setItem('aiAccessCode',c);}
+  o={...o,headers:{...(o.headers||{}),'X-Access-Code':c}};
+  const r=await f(u,o);if(r.status===401)localStorage.removeItem('aiAccessCode');return r;}
+ return f(u,o);};})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>集團數位決策平台 原型 v0.1</title>
+<style>
+:root{
+  --bg:#f4f6fa;--card:#fff;--ink:#1d2433;--sub:#6b7385;--line:#e3e7ef;
+  --g:#22a06b;--y:#e8a317;--r:#e5484d;--b:#3b6fe0;--gbg:#e7f6ef;--ybg:#fdf3dc;--rbg:#fde8e8;--bbg:#e8effd;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{display:flex;align-items:center;gap:16px;padding:12px 24px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{font-weight:700;font-size:17px}
+.brand small{display:block;font-weight:400;color:var(--sub);font-size:12px}
+nav{display:flex;gap:4px;margin-left:24px}
+nav button{border:0;background:none;padding:8px 14px;border-radius:8px;font:inherit;color:var(--sub);cursor:pointer}
+nav button.on{background:var(--ink);color:#fff}
+.spacer{flex:1}
+header{flex-wrap:wrap}nav button,.brand,.pill{white-space:nowrap}.mapwrap{overflow-x:auto}#map{min-width:1100px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;background:#eef0f4;color:var(--sub)}
+.pill.demo{background:#fff4c7;color:#8a6a00}
+select{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#fff}
+main{padding:20px 24px;max-width:1440px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;gap:16px}
+.card{background:var(--card);border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(20,30,60,.05);border:1px solid var(--line)}
+.card h3{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:8px}
+.card h3 .hint{font-weight:400;color:var(--sub);font-size:12px;margin-left:auto}
+.kpis{grid-template-columns:repeat(6,1fr)}
+.kpi .lbl{color:var(--sub);font-size:12px}
+.kpi .val{font-size:26px;font-weight:700;margin:4px 0;font-variant-numeric:tabular-nums}
+.kpi .tgt{font-size:12px;color:var(--sub)}
+.kpi{border-top:4px solid var(--g)}
+.kpi.y{border-top-color:var(--y)}.kpi.r{border-top-color:var(--r)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.dot.g{background:var(--g)}.dot.y{background:var(--y)}.dot.r{background:var(--r)}
+.two{grid-template-columns:1.35fr 1fr;margin-top:16px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--sub);font-size:12px;background:#fafbfd}
+.heat td.c{text-align:center;cursor:pointer}
+.heat td.c span{display:inline-block;width:100%;padding:6px 0;border-radius:6px;font-size:12px;font-weight:600}
+.c-g span{background:var(--gbg);color:var(--g)}.c-y span{background:var(--ybg);color:#a26f00}.c-r span{background:var(--rbg);color:var(--r)}
+.heat td.u{cursor:pointer;white-space:nowrap}
+.heat td.u:hover{color:var(--b)}
+.dec{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.dec:last-child{border:0}
+.dec .lv{flex:none;font-size:11px;padding:2px 8px;border-radius:6px;height:fit-content;font-weight:600}
+.lv.L1{background:#f1e8fd;color:#7a3fd1}.lv.L2{background:var(--bbg);color:var(--b)}.lv.L3{background:#eef0f4;color:#4a5263}
+.dec .t{font-weight:600}
+.dec .m{color:var(--sub);font-size:12px;margin-top:3px}
+.dec .due{margin-left:auto;flex:none;text-align:right;font-size:12px}
+.due.late{color:var(--r);font-weight:700}
+.btns{display:flex;gap:6px;margin-top:8px}
+.btns button{font:inherit;font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.btns button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.three{grid-template-columns:1fr 1fr 1fr;margin-top:16px}
+.ev{display:flex;gap:10px;padding:7px 0;font-size:13px}
+.ev time{color:var(--sub);font-size:12px;flex:none;width:44px}
+.bar{height:8px;background:#eef0f4;border-radius:9px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:9px}
+/* map */
+.mapwrap{position:relative;background:#fff;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+#map{display:block;width:100%;height:auto}
+.lane-lbl{font-size:13px;font-weight:700;fill:#9aa3b5;letter-spacing:2px}
+.node{cursor:pointer}
+.node rect.box{fill:#fff;stroke:#d6dbe6;stroke-width:1.2;transition:.15s}
+.node:hover rect.box{stroke:var(--b);stroke-width:2}
+.node.sel rect.box{stroke:var(--ink);stroke-width:2.4}
+.node text{font-family:inherit}
+.node .nm{font-size:13px;font-weight:700;fill:var(--ink)}
+.node .hd{font-size:11px;fill:var(--sub)}
+.node .kp{font-size:11px;fill:#4a5263}
+.edge{fill:none;stroke:#c3cad8;stroke-width:2}
+.edge.flow{stroke-dasharray:6 6;animation:flow 1.2s linear infinite}
+.edge.r{stroke:var(--r)}.edge.y{stroke:var(--y)}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.elbl rect{fill:#fff;stroke:#e3e7ef}
+.elbl text{font-size:11px;fill:#4a5263}
+.panel{position:absolute;right:16px;top:16px;width:380px;max-height:calc(100% - 32px);overflow:auto;background:#fff;border-radius:14px;box-shadow:0 12px 36px rgba(20,30,60,.18);border:1px solid var(--line);padding:16px 18px;display:none}
+.panel.on{display:block}
+.panel .x{position:absolute;right:12px;top:10px;border:0;background:none;font-size:20px;cursor:pointer;color:var(--sub)}
+.panel h4{margin:0;font-size:17px}
+.panel .sub{color:var(--sub);font-size:12px;margin:2px 0 10px}
+.panel .row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.panel .row b{font-weight:600}
+.panel h5{margin:14px 0 6px;font-size:12px;color:var(--sub);font-weight:600}
+.panel ul{margin:0;padding-left:18px}
+.panel li{margin:4px 0;font-size:13px}
+.legend{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--sub);padding:10px 16px;border-top:1px solid var(--line)}
+/* matrix */
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.st{font-size:11px;padding:2px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
+.st.s0{background:#eef0f4;color:var(--sub)}.st.s1{background:var(--ybg);color:#a26f00}.st.s2{background:var(--gbg);color:var(--g)}
+.thr{font-size:12px;line-height:1.7}
+.thr .dot{width:8px;height:8px;margin-right:4px}
+.prog{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+/* arch */
+.layer{display:flex;gap:16px;align-items:stretch;margin-bottom:10px}
+.layer .tag{width:180px;flex:none;border-radius:12px;padding:14px;color:#fff;font-weight:700}
+.layer .tag small{display:block;font-weight:400;opacity:.85;margin-top:4px;font-size:12px}
+.layer .body{flex:1;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.chip{padding:6px 12px;border-radius:8px;background:#f4f6fa;font-size:13px;border:1px solid var(--line)}
+.arrow{text-align:center;color:var(--sub);font-size:12px;margin:-4px 0 6px 0}
+.road{grid-template-columns:repeat(4,1fr)}
+.road .card{border-top:4px solid var(--b)}
+.road h4{margin:0 0 4px}
+.road .when{color:var(--sub);font-size:12px;margin-bottom:8px}
+.road ul{margin:0;padding-left:18px;font-size:13px}
+.note{font-size:12px;color:var(--sub);margin-top:10px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.two,.three,.road{grid-template-columns:1fr}.panel{width:320px}}
+
+/* AI */
+.ai-card{margin-top:16px;border-left:4px solid #7a3fd1}
+.ai-btn{font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;border:0;background:#7a3fd1;color:#fff;cursor:pointer;white-space:nowrap}
+.ai-btn:disabled{opacity:.55;cursor:wait}
+.ai-btn.ghost{background:#f1e8fd;color:#7a3fd1}
+.ai-out{font-size:14px;line-height:1.75;white-space:normal;color:var(--ink)}
+.ai-out p{margin:6px 0}.ai-out ul,.ai-out ol{margin:4px 0;padding-left:20px}
+.ai-out .muted{color:var(--sub)}
+.ai-out .err{color:var(--r)}
+.ai-fab{position:fixed;right:24px;bottom:24px;z-index:30;box-shadow:0 8px 24px rgba(122,63,209,.35);padding:12px 18px;border-radius:99px;font-size:14px}
+.ai-chat{position:fixed;right:24px;bottom:84px;width:420px;max-height:70vh;display:none;flex-direction:column;z-index:30;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(20,30,60,.2)}
+.ai-chat.on{display:flex}
+.ai-chat header{position:static;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700;display:flex;gap:8px;align-items:center;border-radius:14px 14px 0 0}
+.ai-log{flex:1;overflow:auto;padding:12px 16px}
+.ai-msg{margin:8px 0;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.7}
+.ai-msg.me{background:#f4f6fa;margin-left:40px}
+.ai-msg.bot{background:#f8f4fe}
+.ai-chat form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.ai-chat input{flex:1;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.ai-tips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ai-tips button{font:inherit;font-size:12px;border:1px solid #e2d4f7;background:#fff;color:#7a3fd1;border-radius:99px;padding:3px 10px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">集團數位決策平台<small>Group Decision &amp; Risk Cockpit · 原型 v0.1</small></div>
+  <nav id="nav">
+    <button data-v="ov" class="on">① 戰情總覽</button>
+    <button data-v="map">② 組織流程地圖</button>
+    <button data-v="mx">③ 決策點與風險標準</button>
+    <button data-v="arch">④ 架構與藍圖</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="pill demo">範例數據</span>
+  <span class="pill">資料更新 2026-12-11 08:00</span>
+  <label class="pill" style="background:none">身分
+    <select id="role">
+      <option value="L1">董事長</option>
+      <option value="L2" selected>總經理</option>
+      <option value="L3">處長</option>
+    </select>
+  </label>
+</header>
+
+<main>
+<!-- ① 總覽 -->
+<section class="view on" id="v-ov">
+  <div class="grid kpis" id="kpis"></div>
+  <div class="grid two">
+    <div class="card">
+      <h3>單位風險熱圖<span class="hint">點單位或格子 → 到流程地圖查看</span></h3>
+      <table class="heat" id="heat"></table>
+    </div>
+    <div class="card">
+      <h3>待決策清單 <span class="pill" id="decCount"></span><span class="hint" id="decHint"></span></h3>
+      <div id="decs"></div>
+    </div>
+  </div>
+  <div class="grid three">
+    <div class="card"><h3>今日升級事件</h3><div id="events"></div></div>
+    <div class="card"><h3>製造處產能與準交</h3><div id="plants"></div></div>
+    <div class="card"><h3>重點專案進度</h3><div id="projects"></div></div>
+  </div>
+  <div class="card ai-card">
+    <h3>✨ AI 決策摘要<span class="hint" id="aiHint">依右上角身分產生，資料為範例數據</span>
+      <button class="ai-btn" id="aiSumBtn" style="margin-left:12px">產生摘要</button></h3>
+    <div class="ai-out" id="aiSum"><p class="muted">按「產生摘要」，AI 會讀取平台上的指標、待決策與風險，整理出這個身分今天最需要關注的事。</p></div>
+  </div>
+</section>
+
+<!-- ② 地圖 -->
+<section class="view" id="v-map">
+  <div class="mapwrap">
+    <svg id="map" viewBox="0 0 1400 760"></svg>
+    <div class="panel" id="panel"></div>
+    <div class="legend">
+      <span><i class="dot g"></i> 正常</span><span><i class="dot y"></i> 注意（單位內處理）</span><span><i class="dot r"></i> 警示（需上層決策）</span>
+      <span style="margin-left:12px">流動虛線＝主要工作流 · 紅色線＝流程卡關</span>
+      <span class="spacer"></span><span>點任一單位查看：主管、關鍵指標、未結問題、決策點</span>
+    </div>
+  </div>
+</section>
+
+<!-- ③ 矩陣 -->
+<section class="view" id="v-mx">
+  <div class="prog" id="prog"></div>
+  <div class="card">
+    <div class="toolbar">
+      <b>決策點與風險標準矩陣</b>
+      <select id="fUnit"><option value="">全部單位</option></select>
+      <select id="fLv"><option value="">全部決策層級</option><option value="L1">董事長</option><option value="L2">總經理</option><option value="L3">處長</option></select>
+      <select id="fSt"><option value="">全部訪談狀態</option><option value="0">待訪談</option><option value="1">已訪談・待確認</option><option value="2">主管已確認</option></select>
+      <span class="spacer"></span>
+      <span class="note" style="margin:0">此表是專案核心產出：與各單位主管逐一訪談後填寫，確認後成為平台判燈規則</span>
+    </div>
+    <table id="mx"></table>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>主管訪談 6 問（每個單位固定使用）</h3>
+    <ol style="margin:0;padding-left:20px;line-height:1.9">
+      <li>你每週／每月<b>一定要看</b>的 3 個數字是什麼？</li>
+      <li>哪個數字<b>到多少</b>你會開始擔心（黃燈）？到多少一定要處理（紅燈）？</li>
+      <li>紅燈時你<b>自己能決定</b>什麼？什麼一定要<b>往上報</b>（總經理／董事長）？</li>
+      <li>這個數字現在<b>從哪裡來</b>？誰維護？多久更新一次？</li>
+      <li>過去一年最痛的一次事件？當時<b>早一點知道</b>哪個訊號就能避免？</li>
+      <li>你需要<b>其他單位</b>提供什麼資料，才能做好這個判斷？</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ④ 架構 -->
+<section class="view" id="v-arch">
+  <div class="card">
+    <h3>四層架構：基層各自建，資料共用，決策集中看</h3>
+    <div class="layer"><div class="tag" style="background:#1d2433">L4 決策平台<small>本專案</small></div>
+      <div class="body"><span class="chip">戰情總覽</span><span class="chip">組織流程地圖</span><span class="chip">待決策清單＋推播</span><span class="chip">風險熱圖</span><span class="chip">決策紀錄回溯</span><span class="chip">AI 週報摘要（P3）</span></div></div>
+    <div class="arrow">▲ 自動判燈、依層級分派</div>
+    <div class="layer"><div class="tag" style="background:#7a3fd1">L3 指標與規則<small>本專案主要釐清內容</small></div>
+      <div class="body"><span class="chip">決策點定義</span><span class="chip">紅／黃／綠門檻</span><span class="chip">升級路徑（處長→總經理→董事長）</span><span class="chip">責任人</span><span class="chip">處理時限</span></div></div>
+    <div class="arrow">▲ 讀取</div>
+    <div class="layer"><div class="tag" style="background:#3b6fe0">L2 共用資料庫<small>統一欄位規格</small></div>
+      <div class="body"><span class="chip"><b>org_unit</b> 單位主檔</span><span class="chip"><b>kpi_value</b> 指標數值</span><span class="chip"><b>issue</b> 問題／事件單</span><span class="chip"><b>decision</b> 決策紀錄</span><span class="chip">文件／附件索引</span></div></div>
+    <div class="arrow">▲ 依規格寫入</div>
+    <div class="layer"><div class="tag" style="background:#22a06b">L1 基層工作流<small>各單位同仁負責</small></div>
+      <div class="body"><span class="chip">ERP／訂單</span><span class="chip">製造處生產日報</span><span class="chip">研發流程看板（G10–G80）</span><span class="chip">品質檢驗</span><span class="chip">財會月結</span><span class="chip">人資系統</span><span class="chip">monday 看板</span><span class="chip">Excel 表單</span></div></div>
+    <p class="note">分工界面：L1 負責人只要把資料依「共用資料規格」寫入 L2，L3 規則自動判燈，L4 自動呈現。各單位不必等平台完成才能開始建自己的工作流。</p>
+  </div>
+  <h3 style="margin:22px 0 10px">分階段推動</h3>
+  <div class="grid road">
+    <div class="card"><h4>P0 定義</h4><div class="when">第 1–2 個月</div><ul><li>處長級主管訪談</li><li>決策點矩陣 v1</li><li>共用資料規格書</li><li>確認資料庫技術與權責</li></ul></div>
+    <div class="card"><h4>P1 試點</h4><div class="when">第 3–5 個月</div><ul><li>一條主流程：北美接單 → 商品營運 → 越南製造 → 出貨</li><li>2–3 個單位真資料</li><li>總經理週會實際使用</li></ul></div>
+    <div class="card"><h4>P2 擴充</h4><div class="when">第 6–9 個月</div><ul><li>財務處、其他製造處、品牌專案室</li><li>全集團總覽</li><li>待決策清單推播上線</li></ul></div>
+    <div class="card"><h4>P3 優化</h4><div class="when">持續</div><ul><li>預警模型（趨勢提前判黃）</li><li>AI 週報與會議決議追蹤</li><li>稽核室歷史回溯視角</li></ul></div>
+  </div>
+</section>
+</main>
+<button class="ai-btn ai-fab" id="aiFab">✨ 問 AI</button>
+<div class="ai-chat" id="aiChat">
+  <header>✨ 問 AI <span class="pill demo" style="font-weight:400">範例數據</span><span class="spacer"></span>
+    <button class="x" id="aiClose" style="border:0;background:none;font-size:20px;cursor:pointer;color:var(--sub)">×</button></header>
+  <div class="ai-log" id="aiLog"><div class="ai-msg bot">可以問我平台上的任何狀況，例如：
+    <div class="ai-tips"><button>越南製造處的問題會影響哪些單位？</button><button>哪三件事最該本週處理？</button><button>Gen-3 延後上市的利弊？</button></div></div></div>
+  <form id="aiForm"><input id="aiQ" placeholder="輸入問題，Enter 送出" autocomplete="off"><button class="ai-btn" id="aiSend">送出</button></form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const LV={L1:'董事長',L2:'總經理',L3:'處長'};
+const DIMS=['交期','品質','成本／毛利','現金','人力','專案進度'];
+
+/* ---- 單位資料（範例） ---- */
+const U=[
+ {id:'na',name:'北美市場銷售處',head:'CH / MH',lane:0,x:60,risk:'y',kpi:'接單達成 92%',
+  heat:['y','g','y','g','g','g'],
+  kpis:[['本月接單達成率','92%','≥95%','y'],['客訴件數','3','≤5','g'],['應收逾期','4.1%','≤5%','g']],
+  issues:['大客戶 A 春季檔期提前 2 週，需確認越南產能','客服回覆時效 2.6 天（目標 2 天）'],
+  decs:['大客戶交期承諾是否接受提前（→總經理）','新客戶信用額度超過 50 萬美元（→總經理）']},
+ {id:'rg',name:'芮格專案室',head:'葉奐廷',lane:0,x:60,y2:1,risk:'g',kpi:'電商月營收 +8%',
+  heat:['g','g','g','g','y','g'],
+  kpis:[['品牌電商月營收','+8%','≥+5%','g'],['廣告投報率','3.4','≥3.0','g'],['專業市場提案','6 件','≥5','g']],
+  issues:['電商客服人力缺 1 名'],decs:['年度廣告預算追加（→總經理）']},
+ {id:'fy',name:'富昱專案室',head:'王淑燕',lane:0,x:60,y2:2,risk:'g',kpi:'衛材打樣 4/5',
+  heat:['g','g','y','g','g','y'],
+  kpis:[['衛材專案打樣通過','4 / 5','5 / 5','y'],['窗簾專案毛利','24%','≥22%','g']],
+  issues:['衛材認證文件延遲'],decs:['衛材量產投資（→董事長）']},
+ {id:'pm',name:'商品營運處',head:'許竣然・陳柏宏',lane:1,x:330,risk:'r',kpi:'工程樣 38/60',
+  heat:['r','y','g','g','y','r'],
+  kpis:[['研發流程直通率','58.3%','≥80%','r'],['工程樣完成','38 / 60','60','y'],['開發提案準時率','81%','≥90%','y']],
+  issues:['G50 測試驗證在關 9 件、平均 11.2 天（標準 5 天）','3 個新料號未建檔，領料單開不出來','無拉繩蜂巢簾 Gen-3 客戶承認延遲'],
+  decs:['Gen-3 是否延後上市或追加外部測試資源（→總經理）','研發人力跨部支援（→處長）']},
+ {id:'rd',name:'研發中心',head:'許竣然',lane:1,x:330,y2:1,risk:'y',kpi:'測試驗證 82%',
+  heat:['y','y','g','g','g','y'],
+  kpis:[['測試驗證通過率','82%','≥90%','y'],['專利申請','2 件','季 3 件','y']],
+  issues:['材料研發課實驗室設備排程滿載'],decs:['測試設備採購（→總經理）']},
+ {id:'od',name:'訂單管理部',head:'羅仁喬',lane:1,x:560,risk:'y',kpi:'訂單齊套 84.2%',
+  heat:['y','g','g','g','g','g'],
+  kpis:[['試產備料齊套率','84.2%','≥95%','y'],['訂單轉入時效','1.2 天','≤1 天','y']],
+  issues:['缺料 3 項：T1 繼采布業延誤'],decs:['替代供應商啟用（→處長）']},
+ {id:'vn',name:'窗簾越南製造處',head:'陳柏宏',lane:1,x:800,risk:'r',kpi:'準交 86%',
+  heat:['r','y','y','g','r','g'],
+  kpis:[['準時交貨率','86%','≥95%','r'],['一次良率','96.1%','≥97%','y'],['產能利用率','104%','85–100%','r'],['直接人力缺口','38 人','≤10','r']],
+  issues:['旺季產能超載，春季檔期有 2 櫃可能延誤','人力招募未達標','加班時數超出當地法規上限風險'],
+  decs:['移轉部分訂單至中國製造處（→總經理）','臨時擴編或外包（→總經理）']},
+ {id:'tw',name:'窗簾台灣製造處',head:'呂聖賀',lane:1,x:800,y2:1,risk:'g',kpi:'準交 97%',
+  heat:['g','g','y','g','g','g'],
+  kpis:[['準時交貨率','97%','≥95%','g'],['單位成本差異','+2.8%','≤+3%','y']],issues:[],decs:[]},
+ {id:'cn',name:'窗簾中國製造處',head:'周玉萍',lane:1,x:800,y2:2,risk:'g',kpi:'產能 72%',
+  heat:['g','g','g','g','g','g'],
+  kpis:[['準時交貨率','98%','≥95%','g'],['產能利用率','72%','85–100%','y']],issues:['產能有餘，可承接越南移轉'],decs:[]},
+ {id:'hv',name:'家紡越南製造處',head:'春暉',lane:1,x:800,y2:3,risk:'y',kpi:'良率 95.4%',
+  heat:['g','y','g','g','y','g'],
+  kpis:[['一次良率','95.4%','≥97%','y'],['準時交貨率','95%','≥95%','g']],issues:['縫製站重工率上升'],decs:[]},
+ {id:'sh',name:'出貨／海運',head:'海外管理室',lane:1,x:1060,risk:'y',kpi:'航行中 4/8',
+  heat:['y','g','y','g','g','g'],
+  kpis:[['如期到港','6 / 8','8 / 8','y'],['運費占營收','4.6%','≤4%','y']],issues:['美西港口壅塞，2 櫃延 5 天'],decs:['改空運（→處長，>5 萬美元→總經理）']},
+ {id:'cust',name:'北美客戶',head:'—',lane:1,x:1240,risk:'g',kpi:'NPS 41',
+  heat:['g','g','g','g','g','g'],kpis:[['客戶滿意度','41','≥35','g']],issues:[],decs:[]},
+ {id:'fin',name:'財務處',head:'張峻銘',lane:2,x:200,risk:'y',kpi:'毛利率 23.8%',
+  heat:['g','g','y','y','g','g'],
+  kpis:[['集團毛利率','23.8%','≥25%','y'],['現金水位','4.2 月','≥3 月','g'],['匯率曝險','未避險 38%','≤30%','y']],
+  issues:['美元未避險部位偏高'],decs:['加碼避險比例（→董事長）']},
+ {id:'esg',name:'永續發展處',head:'王敦正',lane:2,x:440,risk:'g',kpi:'職安 0 事故',
+  heat:['g','g','g','g','y','g'],
+  kpis:[['職安事故','0','0','g'],['關鍵職缺補足率','78%','≥90%','y'],['資安事件','0','0','g']],issues:['資訊管理部 ERP 升級排程'],decs:[]},
+ {id:'ci',name:'持續改善室',head:'呂聖賀',lane:2,x:680,risk:'g',kpi:'改善案 12 件',
+  heat:['g','g','g','g','g','y'],kpis:[['改善案結案','12 / 15','15','y'],['年化效益','NT$ 6.8M','NT$ 8M','y']],issues:[],decs:[]},
+ {id:'gm',name:'總經理室・供應鏈',head:'周玉萍',lane:2,x:920,risk:'y',kpi:'T1 延誤 2 家',
+  heat:['y','g','g','g','g','y'],
+  kpis:[['T1 供應商準交','91%','≥95%','y'],['傢俱代工專案','階段 2/4','—','g']],issues:['T1 繼采布業、T2 塑纖原絲延誤'],decs:['供應商降級或替代（→總經理）']},
+ {id:'au',name:'稽核室',head:'楊東錦',lane:2,x:1160,risk:'g',kpi:'稽核缺失 2',
+  heat:['g','g','g','g','g','g'],kpis:[['未結稽核缺失','2','≤3','g']],issues:[],decs:[]},
+];
+const byId=Object.fromEntries(U.map(u=>[u.id,u]));
+
+/* ---- 待決策（範例） ---- */
+const DEC=[
+ {lv:'L2',t:'窗簾越南製造處產能超載：是否移轉 3 萬碼訂單至中國製造處',u:'vn',m:'影響春季檔期 2 櫃・中國廠產能利用率 72% 可承接・移轉增加成本約 1.8%',due:'今天',late:true},
+ {lv:'L2',t:'Gen-3 無拉繩蜂巢簾：延後上市 3 週，或追加外部測試資源 NT$ 120 萬',u:'pm',m:'G50 測試驗證卡關 11.2 天・客戶承認未完成',due:'12/13'},
+ {lv:'L1',t:'美元避險比例由 62% 提高至 75%',u:'fin',m:'未避險部位 38%（標準 ≤30%）・財務處建議分 2 批執行',due:'12/15'},
+ {lv:'L1',t:'富昱衛材專案量產線投資 NT$ 3,200 萬',u:'fy',m:'打樣 4/5 通過・回收期預估 2.6 年・待董事會前裁示',due:'12/20'},
+ {lv:'L2',t:'T1 供應商繼采布業降級並啟用替代來源',u:'gm',m:'連續 2 月準交 < 90%・替代商單價 +3%',due:'12/16'},
+ {lv:'L3',t:'美西港口壅塞：2 櫃改空運（約 3.8 萬美元）',u:'sh',m:'低於 5 萬美元，處長可裁示',due:'12/12'},
+ {lv:'L3',t:'研發人力：窗簾開發部支援測試驗證 2 人 × 3 週',u:'rd',m:'G50 在關件數 9（標準 ≤4）',due:'12/12'},
+];
+const EVENTS=[
+ ['07:40','r','越南製造處 準交率 86% 跌破紅線（95%），自動升級總經理'],
+ ['07:40','r','越南製造處 直接人力缺口 38 人（紅線 >20）'],
+ ['06:15','y','出貨 美西 2 櫃預計延遲 5 天'],
+ ['昨 18:02','r','商品營運處 研發直通率 58.3%（紅線 <70%）'],
+ ['昨 16:30','y','財務處 美元未避險部位 38%（黃線 >30%）'],
+];
+const PROJ=[['Gen-3 無拉繩蜂巢簾',63,'r'],['傢俱代工專案',50,'g'],['ERP 升級',35,'y'],['衛材量產評估',80,'g'],['數位轉型（本平台）',12,'g']];
+
+/* ---- 決策點矩陣（範例） ---- */
+const MX=[
+ ['vn','準時交貨率','週','≥95%','90–95%','<90% 或重要客戶延誤','L2','生產日報＋ERP 出貨',1],
+ ['vn','直接人力缺口','週','≤10 人','11–20 人','>20 人','L2','人資系統',1],
+ ['vn','產能利用率','週','85–100%','100–105%','>105% 連續 2 週','L2','生產日報',0],
+ ['pm','研發流程直通率','週','≥80%','70–80%','<70%','L2','研發流程看板 G10–G80',2],
+ ['pm','單關卡在關天數','日','≤標準','標準 1–2 倍','>2 倍標準','L3','研發流程看板',2],
+ ['pm','新品上市延遲','月','0','≤2 週','>2 週或影響檔期','L2','專案管理課',1],
+ ['na','本月接單達成率','月','≥95%','85–95%','<85%','L2','ERP 訂單',0],
+ ['na','新客戶信用額度','事件','≤20 萬美元','20–50 萬','>50 萬美元','L2','財務部',0],
+ ['fin','集團毛利率','月','≥25%','22–25%','<22%','L1','會計月結',1],
+ ['fin','現金水位（月）','週','≥3 個月','2–3 個月','<2 個月','L1','財務部',1],
+ ['fin','美元未避險部位','週','≤30%','30–45%','>45%','L1','財務部',0],
+ ['od','試產備料齊套率','日','≥95%','85–95%','<85%','L3','訂單管理＋ERP',0],
+ ['gm','T1 供應商準交','月','≥95%','90–95%','<90% 連續 2 月','L2','採購／供應鏈',0],
+ ['sh','改空運金額','事件','—','≤5 萬美元（處長）','>5 萬美元','L2','海外管理室',0],
+ ['fy','新投資案','事件','—','—','任何 >NT$ 1,000 萬','L1','專案室提案',0],
+ ['esg','職安事故','事件','0','虛驚事件','任何失能傷害','L1','職安環保課',0],
+ ['esg','關鍵職缺補足率','月','≥90%','80–90%','<80%','L2','人力資源部',0],
+ ['au','重大稽核缺失','事件','0','一般缺失逾期','重大缺失','L1','稽核室',0],
+];
+const STN=['待訪談','已訪談・待確認','主管已確認'];
+
+/* ---- helpers ---- */
+const $=s=>document.querySelector(s);
+const rc={g:'正常',y:'注意',r:'警示'};
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
+
+/* ---- ① 總覽 ---- */
+function renderKpis(){
+ const K=[['集團營收達成（YTD）','96.4%','目標 100%','y'],['集團毛利率','23.8%','底線 25%','y'],['整體準時交貨','91.2%','目標 95%','r'],
+          ['現金水位','4.2 月','安全線 3 月','g'],['重大客訴','1','上限 2','g'],['紅燈單位','3','—','r']];
+ $('#kpis').innerHTML=K.map(k=>`<div class="card kpi ${k[3]}"><div class="lbl">${k[0]}</div><div class="val">${k[1]}</div><div class="tgt"><i class="dot ${k[3]}"></i> ${k[2]}</div></div>`).join('');
+}
+function renderHeat(){
+ const rows=U.filter(u=>u.id!=='cust');
+ rows.sort((a,b)=>'rgy'.indexOf(a.risk)-'rgy'.indexOf(b.risk)||0);
+ const ord={r:0,y:1,g:2};rows.sort((a,b)=>ord[a.risk]-ord[b.risk]);
+ $('#heat').innerHTML=`<tr><th>單位</th>${DIMS.map(d=>`<th style="text-align:center">${d}</th>`).join('')}</tr>`+
+  rows.map(u=>`<tr><td class="u" data-id="${u.id}"><i class="dot ${u.risk}"></i> ${u.name}</td>${u.heat.map(h=>`<td class="c c-${h}" data-id="${u.id}"><span>${rc[h]}</span></td>`).join('')}</tr>`).join('');
+ $('#heat').onclick=e=>{const td=e.target.closest('[data-id]');if(td){go('map');select(td.dataset.id)}};
+}
+function renderDecs(){
+ const r=$('#role').value;
+ const order=['L1','L2','L3'];
+ const list=DEC.filter(d=>order.indexOf(d.lv)>=order.indexOf(r)?d.lv===r:false);
+ const others=DEC.filter(d=>d.lv!==r).length;
+ $('#decCount').textContent=list.length+' 件';
+ $('#decHint').textContent=`僅顯示需「${LV[r]}」裁示 · 其他層級 ${others} 件`;
+ $('#decs').innerHTML=list.length?list.map(d=>`<div class="dec"><span class="lv ${d.lv}">${LV[d.lv]}</span>
+  <div><div class="t">${d.t}</div><div class="m">${byId[d.u].name} · ${d.m}</div>
+  <div class="btns"><button class="pri" data-a="核准">核准建議</button><button data-a="退回補充">退回補充</button><button data-a="排入會議">排入會議</button><button data-u="${d.u}">看單位</button></div></div>
+  <div class="due ${d.late?'late':''}">${d.late?'⚠ ':''}截止<br>${d.due}</div></div>`).join('')
+  :'<p class="note">目前沒有待您裁示的事項。</p>';
+ $('#decs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.u){go('map');select(b.dataset.u)}else toast(`已記錄「${b.dataset.a}」（原型示意，正式版寫入決策紀錄表）`)};
+}
+function renderSide(){
+ $('#events').innerHTML=EVENTS.map(e=>`<div class="ev"><time>${e[0]}</time><i class="dot ${e[1]}" style="margin-top:4px"></i><span>${e[2]}</span></div>`).join('');
+ const P=[['窗簾越南',104,86,'r'],['窗簾台灣',91,97,'g'],['窗簾中國',72,98,'g'],['家紡越南',88,95,'y']];
+ $('#plants').innerHTML=P.map(p=>`<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><span><i class="dot ${p[3]}"></i> ${p[0]}</span><span style="color:var(--sub);font-size:12px">產能 ${p[1]}% · 準交 ${p[2]}%</span></div>
+  <div class="bar"><i style="width:${Math.min(p[1],100)}%;background:${p[1]>100?'var(--r)':p[1]<80?'#9fb4e8':'var(--b)'}"></i></div></div>`).join('')+'<p class="note">越南超載、中國有餘 → 對應待決策「產能移轉」</p>';
+ $('#projects').innerHTML=PROJ.map(p=>`<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><span><i class="dot ${p[2]}"></i> ${p[0]}</span><span style="color:var(--sub);font-size:12px">${p[1]}%</span></div>
+  <div class="bar"><i style="width:${p[1]}%;background:var(--${p[2]})"></i></div></div>`).join('');
+}
+
+/* ---- ② 地圖 ---- */
+const LANES=[{y:40,h:200,t:'市場與品牌'},{y:250,h:300,t:'核心價值鏈'},{y:560,h:180,t:'集團支援與治理'}];
+const NW=170,NH=60;
+const XY={na:[200,110],rg:[420,110],fy:[640,110],pm:[300,300],rd:[300,440],od:[540,300],vn:[790,262],tw:[790,332],cn:[790,402],hv:[790,472],sh:[1020,300],cust:[1215,300],
+ fin:[90,620],esg:[330,620],ci:[570,620],gm:[810,620],au:[1050,620]};
+function pos(u){return {x:XY[u.id][0],y:XY[u.id][1]}}
+function renderMap(){
+ const s=$('#map');let h='';
+ const lc=['#f3f7ff','#fbfaf3','#f4fbf7'];
+ LANES.forEach((l,i)=>{h+=`<rect x="10" y="${l.y}" width="1380" height="${l.h}" rx="14" fill="${lc[i]}"/><text class="lane-lbl" x="30" y="${l.y+24}">${l.t}</text>`});
+ // top bar: 決策層
+ h+=`<g><rect x="520" y="6" width="360" height="30" rx="15" fill="#1d2433"/><text x="700" y="26" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">董事長 · 總經理 ── 待決策 ${DEC.length} 件</text></g>`;
+ const P=Object.fromEntries(U.map(u=>[u.id,pos(u)]));
+ // lane0 nodes are vertical at left top; adjust
+ const E=[
+  ['na','pm','需求／開發提案','g'],['rg','pm','','g'],['fy','pm','','y'],
+  ['pm','rd','工程樣・測試','r'],['pm','od','量產移轉 · 齊套 84.2%','y'],
+  ['od','vn','準交 86%','r'],['od','tw','','g'],['od','cn','','g'],['od','hv','','g'],
+  ['vn','sh','','r'],['tw','sh','','g'],['cn','sh','','g'],['hv','sh','','y'],['sh','cust','到港 6/8','y'],
+  ['gm','od','原物料 · T1 延誤','y']
+ ];
+ const c=(id)=>({x:P[id].x+NW/2,y:P[id].y+NH/2});
+ E.forEach(([a,b,l,r])=>{
+  const A=P[a],B=P[b];let x1,y1,x2,y2;
+  const vert=B.y>A.y+NH||A.y>B.y+NH;
+  if(B.y>A.y+NH){x1=A.x+NW/2;y1=A.y+NH;x2=B.x+NW/2;y2=B.y}
+  else if(A.y>B.y+NH){x1=A.x+NW/2;y1=A.y;x2=B.x+NW/2;y2=B.y+NH}
+  else {x1=A.x+NW;y1=A.y+NH/2;x2=B.x;y2=B.y+NH/2}
+  const mx=(x1+x2)/2;
+  const d=vert?`M${x1},${y1} C${x1},${(y1+y2)/2} ${x2},${(y1+y2)/2} ${x2},${y2}`:`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+  h+=`<path class="edge flow ${r==='g'?'':r}" d="${d}"/>`;
+  if(l){const lx=(x1+x2)/2,ly=(y1+y2)/2,w=l.length*11+16;h+=`<g class="elbl"><rect x="${lx-w/2}" y="${ly-11}" width="${w}" height="22" rx="11"/><text x="${lx}" y="${ly+4}" text-anchor="middle">${l}</text></g>`}
+ });
+ U.forEach(u=>{const p=P[u.id];const col={g:'#22a06b',y:'#e8a317',r:'#e5484d'}[u.risk];const n=u.issues.length;
+  h+=`<g class="node" data-id="${u.id}" transform="translate(${p.x},${p.y})">
+   <rect class="box" width="${NW}" height="${NH}" rx="12"/>
+   <rect width="5" height="${NH-16}" x="0" y="8" rx="2" fill="${col}"/>
+   <text class="nm" x="14" y="22">${u.name}</text>
+   <text class="hd" x="14" y="39">${u.head}</text>
+   <text class="kp" x="14" y="54">${u.kpi}</text>
+   <circle cx="${NW-14}" cy="16" r="6" fill="${col}">${u.risk==='r'?'<animate attributeName="r" values="6;9;6" dur="1.4s" repeatCount="indefinite"/>':''}</circle>
+   ${n?`<g><circle cx="${NW-14}" cy="${NH-16}" r="9" fill="#e5484d"/><text x="${NW-14}" y="${NH-12}" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">${n}</text></g>`:''}
+  </g>`});
+ s.innerHTML=h;
+ s.onclick=e=>{const g=e.target.closest('.node');if(g)select(g.dataset.id)};
+}
+function select(id){
+ document.querySelectorAll('.node').forEach(n=>n.classList.toggle('sel',n.dataset.id===id));
+ const u=byId[id];const p=$('#panel');
+ const mx=MX.filter(m=>m[0]===id);
+ p.innerHTML=`<button class="x" onclick="this.parentNode.classList.remove('on');document.querySelectorAll('.node').forEach(n=>n.classList.remove('sel'))">×</button>
+  <h4><i class="dot ${u.risk}"></i> ${u.name}</h4><div class="sub">主管：${u.head} · 狀態：${rc[u.risk]}</div>
+  <h5>關鍵指標</h5>${u.kpis.map(k=>`<div class="row"><span><i class="dot ${k[3]}"></i> ${k[0]}</span><b>${k[1]} <span style="color:var(--sub);font-weight:400;font-size:12px">／${k[2]}</span></b></div>`).join('')}
+  <h5>未結問題（${u.issues.length}）</h5>${u.issues.length?`<ul>${u.issues.map(i=>`<li>${i}</li>`).join('')}</ul>`:'<p class="note" style="margin:0">無</p>'}
+  <h5>需上報的決策點</h5>${u.decs.length?`<ul>${u.decs.map(i=>`<li>${i}</li>`).join('')}</ul>`:'<p class="note" style="margin:0">無</p>'}
+  <h5>已定義風險標準（${mx.length}）</h5>${mx.length?mx.map(m=>`<div class="row"><span>${m[1]}</span><span class="st s${m[8]}">${STN[m[8]]}</span></div>`).join(''):'<p class="note" style="margin:0">尚未訪談</p>'}
+  <h5>AI 分析</h5><button class="ai-btn ghost" id="aiUnitBtn">✨ 分析此單位</button><div class="ai-out" id="aiUnit" style="margin-top:8px"></div>
+  <p class="note">正式版：問題可點入看到 L1 基層工作流中的原始單據與負責同仁。</p>`;
+ $('#aiUnitBtn').onclick=()=>aiRun({mode:'unit',unit:u.name},$('#aiUnit'),$('#aiUnitBtn'));
+ p.classList.add('on');
+}
+
+/* ---- ③ 矩陣 ---- */
+function renderMx(){
+ const fu=$('#fUnit').value,fl=$('#fLv').value,fs=$('#fSt').value;
+ const rows=MX.filter(m=>(!fu||m[0]===fu)&&(!fl||m[6]===fl)&&(fs===''||m[8]==fs));
+ $('#mx').innerHTML=`<tr><th>單位</th><th>決策點／指標</th><th>頻率</th><th style="width:260px">風險門檻</th><th>紅燈裁示層級</th><th>資料來源（L1）</th><th>訪談狀態</th></tr>`+
+ rows.map(m=>`<tr><td>${byId[m[0]].name}<div class="note" style="margin:0">${byId[m[0]].head}</div></td><td><b>${m[1]}</b></td><td>${m[2]}</td>
+  <td class="thr"><div><i class="dot g"></i>${m[3]}</div><div><i class="dot y"></i>${m[4]}</div><div><i class="dot r"></i>${m[5]}</div></td>
+  <td><span class="lv ${m[6]}" style="font-size:11px;padding:2px 8px;border-radius:6px;font-weight:600">${LV[m[6]]}</span></td><td>${m[7]}</td><td><span class="st s${m[8]}">${STN[m[8]]}</span></td></tr>`).join('');
+ const units=new Set(MX.map(m=>m[0]));const all=U.filter(u=>u.id!=='cust').length;
+ const c=[0,0,0];MX.forEach(m=>c[m[8]]++);
+ $('#prog').innerHTML=[['已涵蓋單位',`${units.size} / ${all}`,''],['待訪談',c[0],'s0'],['已訪談・待確認',c[1],'s1'],['主管已確認',c[2],'s2']]
+  .map(x=>`<div class="card kpi" style="border-top-color:${x[2]==='s2'?'var(--g)':x[2]==='s1'?'var(--y)':x[2]==='s0'?'#b8bfcc':'var(--b)'}"><div class="lbl">${x[0]}</div><div class="val">${x[1]}</div></div>`).join('');
+}
+
+/* ---- nav ---- */
+function go(v){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));}
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
+$('#role').onchange=renderDecs;
+const fu=$('#fUnit');[...new Set(MX.map(m=>m[0]))].forEach(id=>fu.insertAdjacentHTML('beforeend',`<option value="${id}">${byId[id].name}</option>`));
+['#fUnit','#fLv','#fSt'].forEach(s=>$(s).onchange=renderMx);
+
+renderKpis();renderHeat();renderDecs();renderSide();renderMap();renderMx();
+
+/* ---- AI（呼叫本機後端 /api/ai，金鑰只存在後端 .env） ---- */
+const AI_OK = location.protocol.startsWith('http');
+function aiContext(){
+ return {說明:'原型範例數據，非真實營運數字', 單位:U.map(u=>({名稱:u.name,主管:u.head,燈號:rc[u.risk],摘要指標:u.kpi,
+   風險面向:Object.fromEntries(DIMS.map((d,i)=>[d,rc[u.heat[i]]])),關鍵指標:u.kpis.map(k=>({指標:k[0],實際:k[1],目標:k[2],燈號:rc[k[3]]})),
+   未結問題:u.issues,需上報決策:u.decs})),
+  待決策:DEC.map(d=>({層級:LV[d.lv],事項:d.t,單位:byId[d.u].name,說明:d.m,截止:d.due,逾期:!!d.late})),
+  今日升級事件:EVENTS.map(e=>({時間:e[0],燈號:rc[e[1]],事件:e[2]})),
+  重點專案:PROJ.map(p=>({專案:p[0],進度:p[1]+'%',燈號:rc[p[2]]})),
+  風險標準:MX.map(m=>({單位:byId[m[0]].name,指標:m[1],頻率:m[2],綠:m[3],黃:m[4],紅:m[5],裁示層級:LV[m[6]],資料來源:m[7]}))};
+}
+function esc(t){return t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function md(t){ // 先跳脫 HTML，再處理粗體與條列，避免注入
+ const lines=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,'$1<i>$2</i>').split(/\n/);let h='',list=null;
+ for(const l of lines){const ul=l.match(/^\s*[-•]\s+(.*)/),ol=l.match(/^\s*\d+[.)、]\s*(.*)/);
+  const want=ul?'ul':ol?'ol':null;
+  if(list&&want!==list){h+=`</${list}>`;list=null}
+  if(want){if(!list){h+=`<${want}>`;list=want}h+=`<li>${(ul||ol)[1]}</li>`}
+  else if(l.replace(/^#+\s*/,'').trim())h+=`<p>${l.replace(/^#+\s*/,'')}</p>`;}
+ if(list)h+=`</${list}>`;return h;
+}
+async function aiCall(payload){
+ if(!AI_OK) throw new Error('請用「啟動AI平台.bat」開啟網頁，直接雙擊 HTML 無法使用 AI。');
+ const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({...payload,role:$('#role').selectedOptions[0].text,context:aiContext()})});
+ const j=await r.json().catch(()=>({error:'後端回應格式錯誤'}));
+ if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
+ return j.text;
+}
+async function aiRun(payload,out,btn){
+ btn.disabled=true;const old=btn.textContent;btn.textContent='AI 分析中…';
+ out.innerHTML='<p class="muted">AI 正在閱讀平台資料，約需 10–30 秒…</p>';
+ try{out.innerHTML=md(await aiCall(payload))}catch(e){out.innerHTML=`<p class="err">⚠ ${esc(e.message)}</p>`}
+ finally{btn.disabled=false;btn.textContent=old}
+}
+$('#aiSumBtn').onclick=()=>aiRun({mode:'summary'},$('#aiSum'),$('#aiSumBtn'));
+$('#role').addEventListener('change',()=>{$('#aiSum').innerHTML='<p class="muted">身分已切換，按「產生摘要」重新產生。</p>'});
+$('#aiFab').onclick=()=>{$('#aiChat').classList.toggle('on');$('#aiQ').focus()};
+$('#aiClose').onclick=()=>$('#aiChat').classList.remove('on');
+$('#aiLog').onclick=e=>{const b=e.target.closest('.ai-tips button');if(b){$('#aiQ').value=b.textContent;$('#aiForm').requestSubmit()}};
+$('#aiForm').onsubmit=async e=>{e.preventDefault();const q=$('#aiQ').value.trim();if(!q)return;
+ const log=$('#aiLog');log.insertAdjacentHTML('beforeend',`<div class="ai-msg me">${esc(q)}</div>`);$('#aiQ').value='';
+ const box=document.createElement('div');box.className='ai-msg bot';box.innerHTML='<span class="muted">思考中…</span>';log.appendChild(box);log.scrollTop=log.scrollHeight;
+ $('#aiSend').disabled=true;
+ try{box.innerHTML=md(await aiCall({mode:'ask',question:q}))}catch(err){box.innerHTML=`<span class="err">⚠ ${esc(err.message)}</span>`}
+ finally{$('#aiSend').disabled=false;log.scrollTop=log.scrollHeight}};
+if(!AI_OK){$('#aiHint').textContent='⚠ 目前是直接開啟檔案，請改用「啟動AI平台.bat」才能使用 AI';}
+</script>
+</body>
+</html>

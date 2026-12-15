@@ -1,0 +1,5 @@
+{
+  "cleanUrls": true,
+  "rewrites": [{ "source": "/api/health", "destination": "/api/ai" }],
+  "functions": { "api/ai.py": { "maxDuration": 60 } }
+}
