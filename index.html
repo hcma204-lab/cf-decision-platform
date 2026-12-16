@@ -70,6 +70,7 @@ h3{font-size:15px;margin:0 0 10px}
 .pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;background:#eef1f5;color:var(--ink2);white-space:nowrap}
 .pill.p2{background:#ede9fb;color:#4b3aa8}
 .pill.pre{background:#fff4d6;color:#7a5a00}
+.pill.cn-live{background:var(--good-t);color:#006c10;font-weight:600}.pill.cn-demo{background:#fff4d6;color:#7a5a00}.pill.cn-none{background:#eef1f5;color:#8a93a0}
 /* ---------- status lights: color + shape + label ---------- */
 .lt{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .lt i{display:inline-block;width:10px;height:10px;flex:none}
@@ -500,17 +501,27 @@ const PAIN = [
     {k:11,t:'方案橫跨功能、規格、製造，細節易疏忽',nat:'檢核',ind:[['測試一次合格率','86%','y'],['打樣一次承認率','88%','g']]},
     {k:12,t:'舉一反三依賴個人，否則會重工',nat:'知識',ind:[['量產後設計修正（ECR）','7 件／月','y']]}]}
 ];
+// 資料健康：n 連結名稱、id 看板 ID／檔案、src 來源系統、f 頻率、at 最後更新、l 狀態燈、note 說明
+// conn 資料連線：live 已連線（真實資料）、demo 示意資料（尚未連線）、none 未接入；dcc 依本機 monday 代讀或即時摘要判斷
 const HEALTH = [
-  ['monday：RD 1~7 業務開發需求大表','webhook＋每 15 分鐘','12-14 16:45','g',''],
-  ['monday：RD 8~10 業務開發需求大表','webhook＋每 15 分鐘','12-14 16:45','g',''],
-  ['monday：ECR 工程變更需求單','webhook＋每 15 分鐘','12-14 16:44','g',''],
-  ['monday：任務管理（業務一／二／三課）','每日','12-14 06:00','y','必填缺漏 6.2%（> 5%）'],
-  ['monday：客戶抱怨申訴處理單','每日','12-14 06:00','g','2026-12 上線，資料累積中'],
-  ['monday：activity log（變更紀錄）','每日','—','n','第二階段才讀取'],
-  ['業務 Excel（詢價／報價／接單）','每週上傳','12-08','g',''],
-  ['財務處月報','每月 10 日前','12-09','g','細度：通路＋客戶'],
-  ['EPICOR（訂單到出貨）','每日','—','n','資訊單位尚未開放 API']
+  {n:'RD 1~7 業務開發需求大表', id:'看板 2033888520', src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:45', l:'g', note:'', conn:'demo'},
+  {n:'RD 8~10 業務開發需求大表', id:'看板 5006999210', src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:45', l:'g', note:'', conn:'demo'},
+  {n:'ECR 工程變更需求單', id:'看板 5015630571', src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:44', l:'g', note:'', conn:'demo'},
+  {n:'任務管理（業務一／二／三課）', id:'看板 5032485727／5032500175／5032500396', src:'monday', f:'每日', at:'12-14 06:00', l:'y', note:'必填缺漏 6.2%（> 5%）', conn:'demo'},
+  {n:'客戶抱怨申訴處理單', id:'看板 2039764141', src:'monday', f:'每日', at:'12-14 06:00', l:'g', note:'2026-12 上線，資料累積中', conn:'demo'},
+  {n:'研發文管課-工作進度追蹤', id:'看板 2035851019', src:'monday', f:'開頁即時讀取', at:'—', l:'g', note:'經 Leader View 嵌入；3D 地圖研發文管課燈號用這份資料', conn:'dcc'},
+  {n:'activity log（變更紀錄）', id:'各主要看板', src:'monday', f:'每日', at:'—', l:'n', note:'第二階段才讀取', conn:'none'},
+  {n:'詢價／報價／接單', id:'業務 Excel 標準範本', src:'Excel', f:'每週上傳', at:'12-08', l:'g', note:'', conn:'demo'},
+  {n:'財務處月報', id:'財務月報檔', src:'財務月報', f:'每月 10 日前', at:'12-09', l:'g', note:'細度：通路＋客戶', conn:'demo'},
+  {n:'訂單到出貨', id:'EPICOR', src:'ERP', f:'每日', at:'—', l:'n', note:'資訊單位尚未開放 API', conn:'none'}
 ];
+const CONN_LBL = {live:['已連線・真實資料','cn-live'], demo:['示意資料・未連線','cn-demo'], none:['未接入','cn-none'], off:['可連線・需本機啟動','cn-none']};
+function healthRow(h) {
+  if (h.conn !== 'dcc') return h;
+  const L = typeof unitLive === 'function' ? unitLive('dcc') : null, on = !!(L || (window.CF_LOCAL && window.CF_LOCAL.monday));
+  return Object.assign({}, h, {conn: on ? 'live' : 'off', at: L ? fmtLiveAt(L.at) : (on ? '開頁時讀取' : '—'), l: on ? 'g' : 'n'});
+}
+const healthRows = () => HEALTH.map(healthRow);
 const STD = [
   ['全公司','T1','到期預警：開發案','黃 5、紅 1 工作天','試行中'],['全公司','T2','逾期分級','嚴重逾期 5 工作天','試行中'],
   ['全公司','T3','接手時限','2 工作天','第二階段'],['全公司','T4','停滯','黃 5、紅 10 工作天','第二階段'],
@@ -1195,9 +1206,10 @@ function uReset() {
   USERS = USERS0.map(u => ({...u})); ULOG = []; PERM_EDIT = {}; uSave(); route();
 }
 
-P.health = () => `<div class="crumb">管理 › 資料健康</div><h2>資料健康</h2><p class="sub">超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率 > 5% 黃、> 10% 紅。</p>
-  <div class="card"><table><tr><th>資料來源</th><th>頻率</th><th>最後更新</th><th>狀態</th><th>說明</th></tr>
-  ${HEALTH.map(h => `<tr><td>${h[0]}</td><td>${h[1]}</td><td class="num">${h[2]}</td><td>${light(h[3], h[3] === 'n' ? '未接入' : undefined)}</td><td class="small">${h[4]}</td></tr>`).join('')}</table></div>`;
+P.health = () => `<div class="crumb">管理 › 資料健康</div><h2>資料健康</h2><p class="sub">每個連結的來源系統、是否已連到真實資料，以及資料是否準時完整。超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率 > 5% 黃、> 10% 紅。</p>
+  <div class="note" style="margin:0 0 10px"><b>資料連線</b>：這個連結的數字是不是真的（已連線＝讀到來源的真實資料；示意＝原型用的假資料）。<b>狀態</b>：資料有沒有準時、完整（正常／注意／異常）。兩者分開看：「已連線」且「正常」才代表數字可信；「示意資料」列的狀態也只是示意。</div>
+  <div class="card"><table><tr><th>連結名稱</th><th>資料來源</th><th>頻率</th><th>最後更新</th><th>資料連線</th><th>狀態</th><th>說明</th></tr>
+  ${healthRows().map(h => `<tr><td>${h.n}<div class="small muted">${h.id}</div></td><td><span class="pill">${h.src}</span></td><td>${h.f}</td><td class="num">${h.at}</td><td><span class="pill ${CONN_LBL[h.conn][1]}">${CONN_LBL[h.conn][0]}</span></td><td>${h.conn === 'none' ? '<span class="muted">—</span>' : light(h.l, h.l === 'n' ? '未連線' : undefined)}</td><td class="small">${h.note}</td></tr>`).join('')}</table></div>`;
 
 /* =====================================================================
    組織流程地圖（內容沿用「集團數位平台_原型v0.1.html」的範例資料）
@@ -1730,7 +1742,7 @@ const M3 = (() => {
       hq: () => `<h3>董事長・總經理・待決策 ${ORG_DEC.length} 件</h3><div class="small muted" style="margin-bottom:6px">範例內容，第二階段接入</div>${ORG_DEC.map(d => li(d.late ? 'r' : 'y', d.t, `${OLV[d.lv]}・截止 ${d.due}`, `go('org/${d.u}')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('org')">組織流程地圖</button></div>`,
       room: () => `<h3>處長室・待處級決策</h3>${DECISIONS.filter(d => d.lv === '處長').map(d => li(d.l, d.t, d.st, `go('decision/${d.id}')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('decisions')">決策清單</button></div>`,
       meet: () => `<h3>會議室</h3><div class="note" style="margin-top:0">週會與決策會議。正式版可列出本週會議要決的事項與上週決議的後續行動。</div><div class="acts"><button class="btn" onclick="go('decisions')">決策清單</button></div>`,
-      db: () => `<h3>共用資料庫（研發文管課）</h3>${HEALTH.slice(0, 6).map(h => li(h[3], h[0], h[2], `go('health')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('health')">資料健康</button></div>`,
+      db: () => `<h3>共用資料庫（研發文管課）</h3>${healthRows().slice(0, 6).map(h => li(h.l, `${h.src}：${h.n}`, `${h.at}・${CONN_LBL[h.conn][0]}`, `go('health')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('health')">資料健康</button></div>`,
       line: () => `<h3>研發流程線 RD1 → RD10</h3><div class="note" style="margin-top:0">13 個站點，顏色依平均停留 ÷ 標準天數：≥80% 黃、>100% 紅。站前紙箱數 = 在站件數，紅站有脈動圈與紅旗。</div><div class="acts"><button class="btn pri" onclick="go('flow')">流程串接圖</button></div>`,
       cust: () => { const s = stn('NP08'); return `<h3>北美客戶 A–E ${light(sr(s))}</h3>${row('RD7 客戶確認在站', s.inn + ' 件')}${row('平均停留／標準', s.avg + '／' + s.std + ' 天')}<div class="note">客戶名稱為示意代號。</div>`; },
       os: () => `<h3>訂單到出貨 OS01–05 ${light('n', '資料未接入')}</h3><div class="note" style="margin-top:0">EPICOR API 尚未開放。v1 在手訂單先用業務 Excel，開放後改接 ERP。</div>`,
@@ -1972,7 +1984,7 @@ const PAGE_HELP = {
   capacity: '人力負荷：課負荷 = 在手案件加權數 ÷（每人標準件數 × 人數）。超過 100% 紅、85～100% 黃；連續 4 週紅會提示資源調度決策 DP-DI-01。',
   standards: '指標參數設定：全部 158 項判斷標準。可篩選、搜尋、看依據；要改數值按「修正」，流程是提出 → 處長審查 → 總經理核定。最下方有代碼對照表。',
   users: '人員與權限：帳號頁維護每個人的角色、可看範圍與代理（正式版人員與單位由 AD 同步）；角色權限頁是各角色能看什麼、能做什麼的對照表，勾選項可以直接切換；所有修改留紀錄。',
-  health: '資料健康：每個資料來源的最後更新時間與狀態。超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率超過 5% 黃、超過 10% 紅。資料不準時，相關燈號會變灰。',
+  health: '資料健康：每個連結的來源系統（monday、Excel、財務月報、ERP）、資料連線（已連線＝真實資料，示意＝原型假資料，未接入）、最後更新時間與狀態。超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率超過 5% 黃、超過 10% 紅。資料不準時，相關燈號會變灰。',
   map: '3D 營運地圖：把商品營運處畫成一座園區，各課是建築，研發流程是輸送帶。左鍵拖曳平移、右鍵或 Shift 拖曳旋轉、滾輪縮放；點建築或站點看明細。右側按鈕跳到各區，「集團全景」可看其他單位（第二階段）。'
 };
 const GEN_HELP = ['燈號一律同時有形狀與文字：● 正常、▲ 注意、■ 異常、○ 資料不足。', '右上角「檢視身分」可切換身分；左側選單只顯示該身分需要的頁面。',
@@ -2006,7 +2018,7 @@ function aiCtx() {
   c.人力負荷 = CAP.map(x => ({課: x.u, 部: x.d, 負荷率: x.load + '%', 在手: x.inn}));
   c.策略執行 = STRAT.map(s => ({主軸: s.ax, 編號: s.id, 項目: s.n, 負責: s.own, 目標: s.goal, 實際: s.act, 燈號: L(s.l), 備註: s.note}));
   c.經營痛點 = PAIN.flatMap(g => g.items.map(i => ({角色: g.role, 編號: i.k, 痛點: i.t, 性質: i.nat, 指標: i.ind.map(z => `${z[0]}：${z[1]}`)})));
-  c.資料健康 = HEALTH.map(h => ({來源: h[0], 頻率: h[1], 最後更新: h[2], 燈號: L(h[3]), 備註: h[4]}));
+  c.資料健康 = healthRows().map(h => ({連結: h.n, 來源系統: h.src, 頻率: h.f, 最後更新: h.at, 資料連線: CONN_LBL[h.conn][0], 燈號: L(h.l), 備註: h.note}));
   c.指標參數 = STD_ALL.map(r => `${r[1]}｜${r[3]}｜${r[4]}｜目前設定 ${stdCur(r)}｜${stdState(r)[1]}`);
   if (AI_TOP.includes(ROLE)) {
     c.集團單位 = ORG_U.map(u => ({名稱: u.name, 階段: u.id === 'pm' ? '第一階段 v1（商品營運處）' : '第二階段示意', 燈號: L(u.risk), 摘要: u.kpi,
