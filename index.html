@@ -441,8 +441,10 @@ const CASES = [
   {id:'示-D2609-012', nm:'立式百葉 PVC 新料', cust:'客戶 C', st:'NP11 RD9 技術移轉', unit:'專案管理課', pm:'PM 陳', due:'2026-12-30', l:'g', why:[], days:4, std:10}
 ];
 /* 真實資料：本機平台的 monday 同步器（sync.py → data/shared.db）。有資料時以真實值取代研發前段站點 NP01～NP08 與開發案清單 */
-const LIVE = {on: false, at: '', n: 0, stale: 0, lights: null, state: null, ecr: null, dr: null};
-const CASES_DEMO = CASES.map(c => ({...c}));  // PM 頁（需登入身分才能對應真實 PM）仍用示意案件
+const LIVE = {on: false, at: '', n: 0, stale: 0, lights: null, state: null, ecr: null, dr: null, cap: null};
+const CASES_DEMO = CASES.map(c => ({...c}));
+const CAP_LIVE = {};  // 3D 地圖課 id → {load, inn, ppl, note}
+const CAP_MAP = {'業務一課': ['s1'], '業務二課': ['s2'], '業務三課': ['s3'], '開發（一～三課合計）': ['d1', 'd2', 'd3'], '包裝設計課': ['pk'], '平面設計課': ['gd'], '行銷企劃課': ['mk'], '專案管理課（PM）': ['pm'], 'BOM 組': ['bom'], '研發文管課': ['dcc']};  // PM 頁（需登入身分才能對應真實 PM）仍用示意案件
 const DECISIONS = [
   {id:'DR-1214-01', dp:'DP-DI-04', t:'方案時程偏離：示-D2610-018 無繩捲簾 兒童安全版', by:'PM 林', at:'2026-12-10', lv:'處長', sla:3, left:-1, st:'逾時，已升級', l:'r',
    facts:{承諾日:'2026-11-25', 預估完成日:'2026-12-14', 偏離:'13 工作天', 成本差距:'目標成本欄位未建立（資料未接入）', 客戶:'客戶 B（前 5 大）'},
@@ -519,7 +521,7 @@ const HEALTH = [
   {n:'任務管理（業務一／二／三課）', id:'看板 5032485727／5032500175／5032500396', bid:[5032485727,5032500175,5032500396], src:'monday', f:'每日', at:'12-14 06:00', l:'y', note:'必填缺漏 6.2%（> 5%）', conn:'demo'},
   {n:'客戶抱怨申訴處理單', id:'看板 2039764141', bid:[2039764141], src:'monday', f:'每日', at:'12-14 06:00', l:'g', note:'2026-12 上線，資料累積中', conn:'demo'},
   {n:'研發文管課-工作進度追蹤', id:'看板 2035851019', bid:[2035851019], src:'monday', f:'開頁即時讀取', at:'—', l:'g', note:'經 Leader View 嵌入；3D 地圖研發文管課燈號用這份資料', conn:'demo'},
-  {n:'monday 同步器：新品開發 RD1～RD10、工程變更 ECR、設計開發申請', id:'RD1~7 大表 2033888520、執行總表 2034265329、RD8~10 大表 5006999210、RD8 試作 2068843998、RD10 試量產 5002251360、ECR 5015630571、設計開發申請 5027278477／5025788681 → data/shared.db', src:'monday', f:'啟動時＋每 15 分鐘', at:'—', l:'n', note:'需從本機平台開啟；同步後流程串接、部級案件、3D 地圖的研發流程改用真實資料', conn:'demo', sync:true},
+  {n:'monday 同步器：新品開發 RD1～RD10、工程變更 ECR、設計開發申請、人力負荷', id:'RD1~7 大表 2033888520、執行總表 2034265329、RD8~10 大表 5006999210、RD8 試作 2068843998、RD10 試量產 5002251360、ECR 5015630571、設計開發申請 5027278477／5025788681、業務任務 5032485727／5032500175／5032500396、BOM 5012961882、研發文管 2035851019 → data/shared.db', src:'monday', f:'啟動時＋每 15 分鐘', at:'—', l:'n', note:'需從本機平台開啟；同步後流程串接、部級案件、3D 地圖的研發流程改用真實資料', conn:'demo', sync:true},
   {n:'activity log（變更紀錄）', id:'各主要看板', src:'monday', f:'每日', at:'—', l:'n', note:'第二階段才讀取', conn:'none'},
   {n:'詢價／報價／接單', id:'業務 Excel 標準範本', src:'Excel', f:'每週上傳', at:'12-08', l:'g', note:'', conn:'demo'},
   {n:'財務處月報', id:'財務月報檔', src:'財務月報', f:'每月 10 日前', at:'12-09', l:'g', note:'細度：通路＋客戶', conn:'demo'},
@@ -548,7 +550,7 @@ function healthRow(h) {
     if (!LIVE.on) return LIVE.state && LIVE.state.error ? Object.assign({}, h, {l: 'r', note: '同步失敗：' + esc(LIVE.state.error)}) : h;
     const L = LIVE.lights || {};
     return Object.assign({}, h, {conn: 'live', at: fmtTs(LIVE.at), l: LIVE.state && LIVE.state.error ? 'y' : LIVE.stale ? 'y' : 'g',
-      note: `進行中開發案 ${LIVE.n} 件（紅 ${L.r || 0}・黃 ${L.y || 0}・綠 ${L.g || 0}）；<b>疑似 monday 狀態未更新 ${LIVE.stale} 件</b>（逾期 > 60 工作天或停留 > 標準 3 倍）${LIVE.ecr ? `；工程變更進行中 ${LIVE.ecr.counts.active} 張（疑似未更新 ${LIVE.ecr.issues.stale} 張）` : ''}${LIVE.dr ? `；設計開發申請進行中 ${LIVE.dr.cases.length} 張（疑似未更新 ${LIVE.dr.issues.stale} 張）` : ''}${LIVE.state && LIVE.state.error ? '；最近一次同步失敗，顯示上次成功的資料' : ''} <button class="btn sm" onclick="liveSync(this)">立即同步</button>`});
+      note: `進行中開發案 ${LIVE.n} 件（紅 ${L.r || 0}・黃 ${L.y || 0}・綠 ${L.g || 0}）；<b>疑似 monday 狀態未更新 ${LIVE.stale} 件</b>（逾期 > 60 工作天或停留 > 標準 3 倍）${LIVE.ecr ? `；工程變更進行中 ${LIVE.ecr.counts.active} 張（疑似未更新 ${LIVE.ecr.issues.stale} 張）` : ''}${LIVE.dr ? `；設計開發申請進行中 ${LIVE.dr.cases.length} 張（疑似未更新 ${LIVE.dr.issues.stale} 張）` : ''}${LIVE.cap ? `；人力負荷 ${LIVE.cap.length} 個課（紅 ${LIVE.cap.filter(x => x.l === 'r').length}）` : ''}${LIVE.state && LIVE.state.error ? '；最近一次同步失敗，顯示上次成功的資料' : ''} <button class="btn sm" onclick="liveSync(this)">立即同步</button>`});
   }
   if (!h.bid) return h;
   const bs = h.bid.map(id => MONH.b[id]).filter(Boolean);
@@ -833,7 +835,12 @@ function capBars(list) {
 }
 
 P.capacity = () => `<div class="crumb">商品營運處 › 人力負荷</div><h2>人力負荷</h2><p class="sub">課負荷 = 在手案件加權數 ÷（每人標準件數 × 人數）。連續 4 週紅會產生風險候選並提示 DP-DI-01。</p>
-  <div class="grid g2">${['窗簾營運部','窗簾開發部','商業設計部','直屬單位'].map(d => `<div class="card"><h3>${d}</h3>${capBars(CAP.filter(c => c.d === d))}</div>`).join('')}</div>`;
+  ${LIVE.cap ? `<div class="note" style="margin-bottom:10px"><span class="pill cn-live">monday 真實資料・${fmtTs(LIVE.at)} 同步</span>
+   <b>人數暫以 monday 上目前有在手工作的人數計</b>（AD 課別人員名單尚未接入，沒有在手工作的人不在分母，負荷可能偏高）；每人標準件數取「指標參數設定」L3 預填值（試行中）。多人負責的案件每人各計一件。</div>` : ''}
+  <div class="grid g2">${['窗簾營運部','窗簾開發部','商業設計部','直屬單位'].map(d => `<div class="card"><h3>${d}</h3>${capBars(CAP.filter(c => c.d === d))}</div>`).join('')}</div>
+  ${LIVE.cap ? `<div class="card" style="margin-top:14px"><h3>計算明細</h3><table><tr><th>課</th><th class="num">在手</th><th class="num">加權</th><th class="num">人數</th><th class="num">每人標準</th><th class="num">負荷</th><th class="num">個人超標</th><th class="num">待啟案</th><th>說明</th></tr>
+   ${LIVE.cap.map(x => `<tr><td>${x.u}<div class="small muted">${x.d}</div></td><td class="num">${x.inn}</td><td class="num">${x.assigned}</td><td class="num">${x.people}</td><td class="num">${x.std}</td><td class="num">${x.load ?? '—'}%</td><td class="num">${x.over_people}</td><td class="num">${x.pending || '—'}</td><td class="small">${x.code}（試行中）${x.note ? '；' + x.note : ''}</td></tr>`).join('')}</table>
+   <p class="small muted">個人超標＝個人在手 > 每人標準 × 1.2（L1）的人數；只顯示人數，不列姓名（個人明細只給部主管，FR-130）。待啟案＝任務狀態「尚未啟案」，作為未來 4 週預估。</p></div>` : ''}`;
 
 P.pain = () => `<div class="crumb">集團 › 經營痛點</div><h2>經營痛點監控（F22）</h2>
   <p class="sub">依總經理整理的順序 BD → BDA → PM → 開發，12 項重要性相同、不排優先順序。每項燈號取所屬指標最嚴重者；資料未接入或第二階段的指標顯示灰色，不當作綠燈。</p>
@@ -1548,8 +1555,10 @@ const M3 = (() => {
   /* ---------- 場景 ---------- */
   function build() {
     // 單位管理頁回傳的即時摘要（紅／黃燈件數、負荷）蓋過示意值；沒有回傳就用示意值
-    UN.forEach(u => { if (!u.base) u.base = {red: u.red, yel: u.yel, load: u.load}; const L = unitLive(u.id);
-      Object.assign(u, L ? {red: L.red ?? u.base.red, yel: L.yel ?? u.base.yel, load: L.load ?? u.base.load, live: L.at} : {red: u.base.red, yel: u.base.yel, load: u.base.load, live: null}); });
+    UN.forEach(u => { if (!u.base) u.base = {red: u.red, yel: u.yel, load: u.load, inn: u.inn, ppl: u.ppl, note: u.note}; const L = unitLive(u.id);
+      Object.assign(u, L ? {red: L.red ?? u.base.red, yel: L.yel ?? u.base.yel, load: L.load ?? u.base.load, live: L.at} : {red: u.base.red, yel: u.base.yel, load: u.base.load, live: null});
+      const C = CAP_LIVE[u.id];  // monday 同步器算出的負荷（本機平台）
+      Object.assign(u, C ? {load: C.load, inn: C.inn, ppl: C.ppl ? Math.max(1, C.ppl) : u.base.ppl, note: C.note, capLive: !!C.ppl} : {inn: u.base.inn, ppl: u.base.ppl, note: u.base.note, capLive: false}); });
     FLS = []; BXS = []; RGS = []; LBS = []; ARS = []; SPOS = {}; OPOS = {};
     const flat = (x, z, w, d, col, o = {}) => FLS.push({x, z, w, d, col, ...o});
     const box = (x, z, w, d, h, col, o = {}) => { const b = {x, z, w, d, h, col, y: 0, ...o}; BXS.push(b); return b; };
@@ -1811,7 +1820,7 @@ const M3 = (() => {
       const ds = Object.entries(DEC_AT).filter(e => e[1] === id).map(e => DECISIONS.find(d => d.id === e[0]));
       fly({tx: u.cx, tz: u.cz + 4, k: Math.max(st.k, st.home.k * 2.4)});
       return sheet(`<div class="small muted">${DNAME[u.d]}</div><h3>${u.n} ${light(l)}</h3>
-        ${row('課負荷', u.load == null ? '—' : u.load + '%')}${row('在手（加權）', u.inn)}${row('人數（示意）', u.ppl + ' 人')}${u.live ? row('燈號資料', `monday 即時・${fmtLiveAt(u.live)} 更新`) : ''}${row('紅燈／黃燈案件', `${u.red || 0}／${u.yel || 0}`)}
+        ${row('課負荷', u.load == null ? '—' : u.load + '%')}${row('在手（加權）', u.inn)}${row(u.capLive ? '人數（monday 有在手工作）' : '人數（示意）', u.ppl + ' 人')}${u.live ? row('燈號資料', `monday 即時・${fmtLiveAt(u.live)} 更新`) : ''}${row('紅燈／黃燈案件', `${u.red || 0}／${u.yel || 0}`)}
         ${u.note ? `<div class="note">${u.note}</div>` : ''}
         ${ss.length ? '<div class="sec">負責站點</div>' + ss.map(s => li(sr(s), `${s.c} ${s.n}`, `在站 ${s.inn}・${s.avg ?? '—'}／${s.std} 天`, `M3.open('st:${s.c}')`)).join('') : ''}
         ${rs.length ? '<div class="sec">風險</div>' + rs.map(r => li(r.l, r.t, r.id, `riskDrawer('${r.id}')`)).join('') : ''}
@@ -2090,7 +2099,7 @@ const PAGE_HELP = {
   risks: '風險：紅燈風險每週、黃燈每 2 週要更新，沒更新會標「未追蹤」。可看衝擊、可能性、來源、負責人與對策。',
   strategy: '策略執行：依營運方針主軸列出重點項目與里程碑；里程碑逾期超過 14 天為紅，超過 1 個月沒更新為灰。目前是預填範例。',
   leading: '領先指標：詢價、報價、接單的 12 個月漏斗與趨勢。v1 只看趨勢與去年同期，不給燈號。怎麼看：①方向：詢價、報價連續上升，未來營收可能跟上，連續下滑是提早警訊；②轉換率（接單÷報價）：件數變多但轉換率下降，代表成交變差，要追問價格、交期或產品競爭力；③和營收對照：方向相反時兩者並列，由業務或財務說明原因。門檻待資料累積 6 個月後由總經理訂（待確認）。',
-  capacity: '人力負荷：課負荷 = 在手案件加權數 ÷（每人標準件數 × 人數）。超過 100% 紅、85～100% 黃；連續 4 週紅會提示資源調度決策 DP-DI-01。',
+  capacity: '人力負荷：課負荷 = 在手案件加權數 ÷（每人標準件數 × 人數）。本機平台改用 monday 真實在手件數；人數暫以 monday 有在手工作的人數計（AD 未接入）。超過 100% 紅、85～100% 黃；連續 4 週紅會提示資源調度決策 DP-DI-01。',
   standards: '指標參數設定：全部 158 項判斷標準。可篩選、搜尋、看依據；要改數值按「修正」，流程是提出 → 總經理核定。最下方有代碼對照表。',
   users: '帳號與權限：帳號頁維護每個人的角色、負責部門（部主管）與額外可看頁面，不設代理（正式版人員與單位由 AD 同步）；部門負責人頁看每個部由誰負責；角色權限頁是各角色能看什麼、能做什麼的對照表，勾選項可以直接切換；所有修改留紀錄。',
   health: '資料健康：每個連結的來源系統（monday、Excel、財務月報、ERP）、資料連線（已連線＝真實資料，示意＝原型假資料，未接入）、最後更新時間與狀態。超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率超過 5% 黃、超過 10% 紅。資料不準時，相關燈號會變灰。',
@@ -2344,10 +2353,15 @@ function applyLive(d) {
   if (!d) return;
   for (const x of d.stations) { const t = STATIONS.find(y => y.c === x.c); if (t) Object.assign(t, {inn: x.inn, avg: x.avg, ov: x.ov, live: true, nodata: x.avg == null && x.inn > 0}); }
   CASES.splice(0, CASES.length, ...d.cases);
-  LIVE.ecr = d.ecr || null; LIVE.dr = d.dr || null;
+  LIVE.ecr = d.ecr || null; LIVE.dr = d.dr || null; LIVE.cap = d.cap || null;
+  if (d.cap) {
+    CAP.splice(0, CAP.length, ...d.cap.map(x => ({u: x.u, d: x.d, load: x.load ?? 0, inn: x.u === '平面設計課' ? `工作量 ${Math.round(x.assigned * 100)}%（${x.inn} 張）` : x.inn, live: x})));
+    for (const x of d.cap) for (const id of CAP_MAP[x.u] || []) CAP_LIVE[id] = {load: x.load, inn: x.u === '平面設計課' ? '工作量 ' + Math.round(x.assigned * 100) + '%' : String(x.inn), ppl: x.u.startsWith('開發') ? null : x.people,
+      note: (x.u.startsWith('開發') ? `部合計（一～三課 ${x.people} 人）；` : '') + `monday 真實資料：在手 ${x.inn}、加權 ${x.assigned}、有在手工作 ${x.people} 人 × 每人標準 ${x.std}（${x.code}，試行中）${x.note ? '。' + x.note : ''}`};
+  }
   Object.assign(LIVE, {on: true, at: d.synced_at, n: d.cases.length, stale: (d.issues || {}).stale || 0, lights: d.lights});
   const b = document.querySelector('.demo');
-  if (b && !b.dataset.live) { b.dataset.live = 1; b.insertAdjacentHTML('beforeend', ` <b>研發流程 RD1～RD10、工程變更 ECR、設計開發申請與開發案清單已改用 monday 真實資料</b>（<span id="liveAt"></span> 同步）。`); }
+  if (b && !b.dataset.live) { b.dataset.live = 1; b.insertAdjacentHTML('beforeend', ` <b>研發流程 RD1～RD10、工程變更 ECR、設計開發申請、各課人力負荷與開發案清單已改用 monday 真實資料</b>（<span id="liveAt"></span> 同步）。`); }
   const a = document.getElementById('liveAt'); if (a) a.textContent = fmtTs(d.synced_at);
 }
 async function liveLoad() {
