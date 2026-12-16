@@ -46,7 +46,7 @@ nav a:hover{background:#f0f3f8}
 nav a.on{background:#eaf1fb;border-left-color:var(--accent);font-weight:700}
 main{flex:1;padding:20px 24px 48px;min-width:0}
 .crumb{font-size:12.5px;color:var(--ink2);margin-bottom:4px}
-.unit-app{display:flex;flex-direction:column;gap:10px;height:calc(100vh - 150px);min-height:520px}.ua-bar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.ua-frame{flex:1;width:100%;border:1px solid var(--line,#ddd);border-radius:12px;background:#fff}.bdg.app{background:#2f5fd0;color:#fff;margin-left:4px}
+.unit-app{display:flex;flex-direction:column;gap:10px;height:calc(100vh - 150px);min-height:520px}.ua-bar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.ua-frame{flex:1;width:100%;border:1px solid var(--line,#ddd);border-radius:12px;background:#fff}.bdg.app{background:#2f5fd0;color:#fff;margin-left:4px}.ua-live{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 12px}.ua-tabs{margin:0}
 h2{font-size:21px;margin:0 0 4px}
 .sub{color:var(--ink2);margin:0 0 16px;font-size:13px}
 h3{font-size:15px;margin:0 0 10px}
@@ -614,10 +614,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
 /* 左側選單：每個入口只放一件事；同類頁面收進入口，在頁面上方用分頁切換。
    項目格式：[路由, 名稱] 或 [第一頁路由, 入口名稱, [分頁路由...]] */
 const TN = {strategy: '策略執行', pain: '經營痛點', leading: '領先指標', division: '處級駕駛艙', flow: '流程串接', capacity: '人力負荷', risks: '風險',
-  'dept/curt': '窗簾營運部', 'dept/dev': '窗簾開發部', 'dept/bd': '商業設計部', 'dept/rdc': '研發中心', 'dept/di': '直屬單位', org: '組織流程地圖', map: '3D 營運地圖', 'unit/dcc': '研發文管課・管理狀態',
-  standards: '指標參數設定', health: '資料健康', 'standards/kpi': '單位 KPI', 'standards/case': '案件時效', 'standards/dp': '決策點與層級', 'standards/risk': '風險分級',
+  'dept/curt': '窗簾營運部', 'dept/dev': '窗簾開發部', 'dept/bd': '商業設計部', 'dept/rdc': '研發中心', 'dept/di': '直屬單位', org: '組織流程地圖', map: '3D 營運地圖',
+  standards: '指標參數設定', health: '資料健康', apps: '單位管理頁', 'standards/kpi': '單位 KPI', 'standards/case': '案件時效', 'standards/dp': '決策點與層級', 'standards/risk': '風險分級',
   'standards/rule': '負荷、通知與彙總', 'standards/all': '全部 158 項'};
-const G_GOAL = ['strategy', 'pain', 'leading'], G_OPS = ['division', 'flow', 'capacity', 'risks'], G_MAP = ['org', 'map'], G_SYS = ['standards', 'health'];
+const G_GOAL = ['strategy', 'pain', 'leading'], G_OPS = ['division', 'flow', 'capacity', 'risks'], G_MAP = ['org', 'map'], G_SYS = ['standards', 'health', 'apps'];
 const G_DEPT = ['dept/curt', 'dept/dev', 'dept/bd', 'dept/rdc', 'dept/di'], G_STD = ['standards/kpi', 'standards/case', 'standards/dp', 'standards/risk', 'standards/rule', 'standards/all'];
 const NAV = {
   chair: [['高層', [['home', '集團總覽'], ['decisions', '待我決策'], ['strategy', '策略與改善', G_GOAL], ['risks', '風險'], ['org', '營運地圖', G_MAP]]]],
@@ -625,7 +625,7 @@ const NAV = {
   div:   [['處部', [['division', '商品營運處', G_OPS], ['dept/curt', '各部', G_DEPT], ['decisions', '決策'], ['pain', '經營痛點']]], ['管理', [['org', '營運地圖', G_MAP], ['standards', '設定與資料', G_SYS]]]],
   dept:  [['本部', [['dept/dev', '窗簾開發部'], ['decisions', '決策']]], ['參考', [['division', '商品營運處', G_OPS], ['standards', '指標參數設定']]]],
   pm:    [['我的工作', [['pm', '我的開發案'], ['decisions', '我發起的決策']]]],
-  admin: [['設定維護', [['users', '人員與權限'], ['standards/rd', 'RD 站點標準天數'], ['standards/kpi', '指標與判斷標準', G_STD], ['health', '資料健康']]], ['檢視', [['home', '集團總覽'], ['division', '商品營運處', ['division', 'flow']], ['org', '營運地圖', G_MAP]]]]
+  admin: [['設定維護', [['users', '人員與權限'], ['standards/rd', 'RD 站點標準天數'], ['standards/kpi', '指標與判斷標準', G_STD], ['health', '資料健康'], ['apps', '單位管理頁']]], ['檢視', [['home', '集團總覽'], ['division', '商品營運處', ['division', 'flow']], ['org', '營運地圖', G_MAP]]]]
 };
 /* 目前路由屬於哪個入口（含分頁） */
 const navOf = r => { for (const [, items] of NAV[ROLE]) for (const it of items) if (it[0] === r || (it[2] && it[2].includes(r))) return it; return null; };
@@ -1392,7 +1392,7 @@ const M3 = (() => {
     {id:'mk', n:'行銷企劃課', d:'bd', ppl:4, load:70, inn:'14', red:0, yel:0},
     {id:'pm', n:'專案管理課', d:'di', ppl:5, load:94, inn:'146', red:0, yel:3},
     {id:'bom', n:'BOM 組', d:'di', ppl:4, load:112, inn:'27', red:1, yel:2},
-    {id:'dcc', n:'研發文管課', d:'di', ppl:7, load:81, inn:'17', red:0, yel:1, app:'dcc'},
+    {id:'dcc', n:'研發文管課', d:'di', ppl:7, load:81, inn:'17', red:0, yel:1},
     {id:'pmr', n:'流程管理師', d:'di', ppl:1, load:null, inn:'—', red:0, yel:0, note:'1 人，不計課負荷'},
     {id:'me', n:'機構研發課', d:'rdc', ppl:3, load:null, inn:'—', nodata:true, note:'monday 沒有工作區，v1 資料不足'},
     {id:'mat', n:'材料研發課', d:'rdc', ppl:3, load:null, inn:'—', nodata:true, note:'工作進度表 0 筆，v1 資料不足'}
@@ -1425,6 +1425,9 @@ const M3 = (() => {
 
   /* ---------- 場景 ---------- */
   function build() {
+    // 單位管理頁回傳的即時摘要（紅／黃燈件數、負荷）蓋過示意值；沒有回傳就用示意值
+    UN.forEach(u => { if (!u.base) u.base = {red: u.red, yel: u.yel, load: u.load}; const L = unitLive(u.id);
+      Object.assign(u, L ? {red: L.red ?? u.base.red, yel: L.yel ?? u.base.yel, load: L.load ?? u.base.load, live: L.at} : {red: u.base.red, yel: u.base.yel, load: u.base.load, live: null}); });
     FLS = []; BXS = []; RGS = []; LBS = []; ARS = []; SPOS = {}; OPOS = {};
     const flat = (x, z, w, d, col, o = {}) => FLS.push({x, z, w, d, col, ...o});
     const box = (x, z, w, d, h, col, o = {}) => { const b = {x, z, w, d, h, col, y: 0, ...o}; BXS.push(b); return b; };
@@ -1468,7 +1471,7 @@ const M3 = (() => {
         box(lx, lz, 2.8, 2.8, .16, '#4a4a4a', {y: 8.5, noShadow: true, alpha: .5});
       }
       const badge = (u.red ? `<span class="bdg">紅 ${u.red}</span>` : '') + (u.yel ? `<span class="bdg y nm">黃 ${u.yel}</span>` : '');
-      lab(u.cx, 6, u.cz, `${light(l, '')}<b>${u.n}</b>${badge}${u.app && UNIT_APPS[u.app] ? '<span class="bdg app" title="可進入部門管理狀態">↗</span>' : ''}`, 'sg', 'base', key, {c: SC[l]});
+      lab(u.cx, 6, u.cz, `${light(l, '')}<b>${u.n}</b>${badge}${UNIT_APPS[u.id] ? '<span class="bdg app" title="可進入部門管理狀態">↗</span>' : ''}`, 'sg', 'base', key, {c: SC[l]});
       lab(u.cx, .8, u.cz + u.pd / 2 - 1.5, `負荷 ${u.load == null ? '—' : u.load + '%'}・在手 ${u.inn}`, 'dt', 'data', key);
     });
 
@@ -1686,12 +1689,12 @@ const M3 = (() => {
       const ds = Object.entries(DEC_AT).filter(e => e[1] === id).map(e => DECISIONS.find(d => d.id === e[0]));
       fly({tx: u.cx, tz: u.cz + 4, k: Math.max(st.k, st.home.k * 2.4)});
       return sheet(`<div class="small muted">${DNAME[u.d]}</div><h3>${u.n} ${light(l)}</h3>
-        ${row('課負荷', u.load == null ? '—' : u.load + '%')}${row('在手（加權）', u.inn)}${row('人數（示意）', u.ppl + ' 人')}${row('紅燈／黃燈案件', `${u.red || 0}／${u.yel || 0}`)}
+        ${row('課負荷', u.load == null ? '—' : u.load + '%')}${row('在手（加權）', u.inn)}${row('人數（示意）', u.ppl + ' 人')}${u.live ? row('燈號資料', `monday 即時・${fmtLiveAt(u.live)} 更新`) : ''}${row('紅燈／黃燈案件', `${u.red || 0}／${u.yel || 0}`)}
         ${u.note ? `<div class="note">${u.note}</div>` : ''}
         ${ss.length ? '<div class="sec">負責站點</div>' + ss.map(s => li(sr(s), `${s.c} ${s.n}`, `在站 ${s.inn}・${s.avg ?? '—'}／${s.std} 天`, `M3.open('st:${s.c}')`)).join('') : ''}
         ${rs.length ? '<div class="sec">風險</div>' + rs.map(r => li(r.l, r.t, r.id, `riskDrawer('${r.id}')`)).join('') : ''}
         ${ds.length ? '<div class="sec">決策</div>' + ds.map(d => li(d.l, d.t, d.st, `go('decision/${d.id}')`)).join('') : ''}
-        <div class="acts">${u.app && UNIT_APPS[u.app] ? `<button class="btn pri" onclick="go('unit/${u.app}')">↗ 部門管理狀態</button><button class="btn" onclick="go('dept/${u.d}')">進入${DNAME[u.d]}頁</button>` : `<button class="btn pri" onclick="go('dept/${u.d}')">進入${DNAME[u.d]}頁</button>`}<button class="btn" onclick="go('capacity')">人力負荷</button></div>`);
+        <div class="acts">${UNIT_APPS[u.id] ? `<button class="btn pri" onclick="go('unit/${u.id}')">↗ 部門管理狀態</button><button class="btn" onclick="go('dept/${u.d}')">進入${DNAME[u.d]}頁</button>` : `<button class="btn pri" onclick="go('dept/${u.d}')">進入${DNAME[u.d]}頁</button>`}<button class="btn" onclick="go('capacity')">人力負荷</button></div>`);
     }
     if (t === 'st') {
       const s = stn(id), l = sr(s), cs = CASES.filter(c => c.st.startsWith(id)), own = ARCS.filter(a => a[1] === id && a[0].startsWith('u:')).map(a => unit(a[0].slice(2)).n);
@@ -1805,20 +1808,103 @@ const M3 = (() => {
   }
   function stop() { if (!st) return; cancelAnimationFrame(st.raf); clearTimeout(st.toastT); removeEventListener('resize', st.onResize); st = null; }
   function closeSheet() { if (st) st.root.querySelector('.sheet').classList.remove('open'); }
-  return {start, stop, open, act, closeSheet, sr, SC, SHORT};
+  return {start, stop, open, act, closeSheet, sr, SC, SHORT, units: () => UN, DNAME};
 })();
 
-/* 各單位自己的管理頁（AI agent 服務）：單位 app 代碼 → 網址。之後其他課有管理頁，加在這裡並在 UN 的單位資料填 app。 */
-const UNIT_APPS = {
-  dcc: {n: '研發文管課', t: '主管工作進度追蹤（AI 團隊時效儀表板）', url: 'https://hcma204-lab.github.io/RDDCC-Leader-View-app/', d: 'di'}
+/* =====================================================================
+   單位管理頁（各課自己的 AI agent 服務）
+   key = 3D 營運地圖的單位代碼（UN 的 id）。預設值寫在這裡；研發文管課可在「設定與資料 › 單位管理頁」修改（原型存在本機瀏覽器 cf.unitApps）。
+   介面規範：管理頁可被 iframe 嵌入；支援 #分頁 切換；完成讀取後用 postMessage 回傳 {type:'cf-unit-summary', unit, red, yel, ...}。
+   ===================================================================== */
+const UNIT_APPS_DEFAULT = {
+  dcc: {url: 'https://hcma204-lab.github.io/RDDCC-Leader-View-app/', t: '主管工作進度追蹤（AI 團隊時效儀表板）',
+    views: [['', '總覽'], ['gm', '總經理摘要'], ['weekly', '週報'], ['viz', '視覺化'], ['impact', '成效'], ['office', '3D 辦公室']]}
 };
+const lsJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const okUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^\s"'<>]*)?$/i.test(u);
+let UNIT_APPS = {};
+function loadUnitApps() {
+  const all = Object.assign({}, UNIT_APPS_DEFAULT), ov = lsJ('cf.unitApps', {});
+  for (const k in ov) all[k] = Object.assign({}, UNIT_APPS_DEFAULT[k] || {}, ov[k]);
+  UNIT_APPS = {};
+  for (const k in all) if (all[k] && okUrl(all[k].url || '')) UNIT_APPS[k] = all[k];
+}
+loadUnitApps();
+const unitName = id => { const u = M3.units().find(x => x.id === id); return u ? u.n : id; };
+
+/* 即時摘要：管理頁 postMessage 回傳，只收「設定表裡該單位網址的來源」送來的訊息，只存件數 */
+const unitLive = id => lsJ('cf.unitLive', {})[id] || null;
+const fmtLiveAt = t => { const d = new Date(t); return isNaN(d) ? '—' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.type !== 'cf-unit-summary' || typeof d.unit !== 'string' || !UNIT_APPS[d.unit]) return;
+  let ok = false; try { ok = new URL(UNIT_APPS[d.unit].url).origin === e.origin; } catch (_) {}
+  if (!ok) return;
+  const num = v => v != null && Number.isFinite(+v) ? Math.max(0, Math.round(+v)) : null;
+  const all = lsJ('cf.unitLive', {});
+  all[d.unit] = {red: num(d.red), yel: num(d.yel), overdue: num(d.overdue), active: num(d.active), people: num(d.people), load: num(d.load),
+    level: ['crit', 'warn', 'ok'].includes(d.level) ? d.level : null, at: new Date().toISOString()};
+  try { localStorage.setItem('cf.unitLive', JSON.stringify(all)); } catch (_) {}
+  const el = document.getElementById('uaLive'); if (el && el.dataset.u === d.unit) el.innerHTML = unitLiveHtml(d.unit);
+});
+function unitLiveHtml(id) {
+  const L = unitLive(id);
+  if (!L) return `<span class="small muted">尚未收到即時摘要：在下方頁面完成 monday 登入、資料讀完後，燈號會自動回傳到 3D 營運地圖。</span>`;
+  const lv = {crit: 'r', warn: 'y', ok: 'g'}[L.level] || 'n';
+  return `${light(lv, '')}<b>即時摘要</b><span class="pill">紅 ${L.red ?? '—'}</span><span class="pill">黃 ${L.yel ?? '—'}</span><span class="pill">逾期 ${L.overdue ?? '—'}</span><span class="pill">進行中 ${L.active ?? '—'}</span><span class="pill">負荷 ${L.load == null ? '—' : L.load + '%'}</span><span class="small muted">${fmtLiveAt(L.at)} 更新・紅＝逾期超過 7 天，黃＝逾期 1–7 天</span>`;
+}
+
+/* 單位管理頁：上方保留平台導覽，下方嵌入管理頁 */
+function uaView(id, v) {
+  const a = UNIT_APPS[id], f = document.getElementById('uaFrame'); if (!a || !f) return;
+  f.src = a.url.replace(/#.*$/, '') + '#' + v;
+  document.querySelectorAll('.ua-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+}
 P.unit = (id) => {
   const a = UNIT_APPS[id];
-  if (!a) return `<div class="crumb">營運地圖</div><h2>找不到這個單位的管理頁</h2><div class="acts"><button class="btn pri" onclick="go('map')">回 3D 營運地圖</button></div>`;
-  return `<div class="unit-app"><div class="ua-bar"><div><div class="crumb"><a href="#/map">3D 營運地圖</a> › 直屬單位 › ${a.n}</div><h2 style="margin:0">${a.n}・管理狀態</h2><div class="small muted">${a.t}・第一次開啟需在下方頁面輸入 monday token（存在本機瀏覽器）</div></div>
-    <div class="acts" style="margin:0"><button class="btn" onclick="go('map')">← 回 3D 營運地圖</button><button class="btn" onclick="go('dept/${a.d}')">直屬單位頁</button><a class="btn pri" href="${a.url}" target="_blank" rel="noopener">另開視窗 ↗</a></div></div>
-    <iframe class="ua-frame" src="${a.url}" title="${a.n} 管理狀態" loading="lazy" referrerpolicy="no-referrer"></iframe></div>`;
+  if (!a) return `<div class="crumb">營運地圖</div><h2>這個單位還沒有設定管理頁</h2><p class="sub">研發文管課可在「設定與資料 › 單位管理頁」設定網址。</p><div class="acts"><button class="btn pri" onclick="go('map')">回 3D 營運地圖</button></div>`;
+  const u = M3.units().find(x => x.id === id), dn = u ? M3.DNAME[u.d] : '', n = unitName(id);
+  const tabs = (a.views || []).length ? `<div class="tabs ua-tabs">${a.views.map((w, i) => `<button data-v="${w[0]}" class="${i ? '' : 'on'}" onclick="uaView('${id}','${w[0]}')">${w[1]}</button>`).join('')}</div>` : '';
+  return `<div class="unit-app"><div class="ua-bar"><div><div class="crumb"><a href="#/map">3D 營運地圖</a> › ${dn} › ${n}</div><h2 style="margin:0">${n}・管理狀態</h2><div class="small muted">${a.t || ''}${a.t ? '・' : ''}第一次開啟需在下方頁面輸入 monday token（存在本機瀏覽器）</div></div>
+    <div class="acts" style="margin:0"><button class="btn" onclick="go('map')">← 回 3D 營運地圖</button>${u ? `<button class="btn" onclick="go('dept/${u.d}')">${dn}頁</button>` : ''}<a class="btn pri" href="${a.url}" target="_blank" rel="noopener">另開視窗 ↗</a></div></div>
+    <div class="ua-live" id="uaLive" data-u="${id}">${unitLiveHtml(id)}</div>${tabs}
+    <iframe class="ua-frame" id="uaFrame" src="${a.url}" title="${n} 管理狀態" loading="lazy" referrerpolicy="strict-origin"></iframe></div>`;
 };
+
+/* 設定與資料 › 單位管理頁：研發文管課（平台管理）維護「單位 → 管理頁網址」 */
+P.apps = () => {
+  const ed = ROLE === 'admin', live = lsJ('cf.unitLive', {}), ov = lsJ('cf.unitApps', {});
+  const rows = M3.units().map(u => {
+    const a = Object.assign({}, UNIT_APPS_DEFAULT[u.id] || {}, ov[u.id] || {}), on = !!UNIT_APPS[u.id], L = live[u.id];
+    return `<tr data-u="${u.id}"><td><b>${u.n}</b><div class="small muted">${M3.DNAME[u.d]}・${u.id}</div></td>
+      <td><input class="ap-url" value="${esc(a.url || '')}" placeholder="https://…" ${ed ? '' : 'disabled'} style="width:100%"></td>
+      <td><input class="ap-t" value="${esc(a.t || '')}" placeholder="例如：主管工作進度追蹤" ${ed ? '' : 'disabled'} style="width:100%"></td>
+      <td>${on ? `${light('g', '')}已連結 <a href="#/unit/${u.id}">開啟</a>` : `${light('n', '')}<span class="muted">未設定</span>`}${UNIT_APPS_DEFAULT[u.id] ? '<div class="small muted">有預設值</div>' : ''}</td>
+      <td class="small">${L ? `紅 ${L.red ?? '—'}・黃 ${L.yel ?? '—'}<div class="muted">${fmtLiveAt(L.at)}</div>` : '<span class="muted">—</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="crumb">管理 › 單位管理頁</div><h2>單位管理頁</h2>
+    <p class="sub">3D 營運地圖點進各課時，可以跳到該課自己的管理頁（AI agent 服務）。這裡設定每個課的網址；有設定的課在 3D 地圖會顯示 ↗。管理頁回傳的即時摘要會取代地圖上的示意燈號。</p>
+    ${ed ? '' : '<div class="note">由研發文管課（平台管理）維護；目前身分只能檢視。</div>'}
+    <div class="card"><table id="apTbl"><thead><tr><th style="width:16%">單位</th><th>管理頁網址</th><th style="width:24%">說明</th><th style="width:12%">狀態</th><th style="width:12%">最近回傳</th></tr></thead><tbody>${rows}</tbody></table>
+    ${ed ? `<div class="acts"><button class="btn pri" onclick="appsSave()">儲存</button><button class="btn" onclick="appsReset()">還原預設</button><span class="small muted" id="apMsg"></span></div>` : ''}</div>
+    <div class="note">網址只接受 https://（本機測試可用 http://localhost）。管理頁要能被嵌入，並依《部門管理頁介面規範》回傳摘要。原型階段設定存在本機瀏覽器；正式版改存平台資料庫並留修改紀錄。</div>`;
+};
+function appsInit() {}
+function appsSave() {
+  const ov = {}, bad = [];
+  document.querySelectorAll('#apTbl tbody tr').forEach(tr => {
+    const id = tr.dataset.u, url = tr.querySelector('.ap-url').value.trim(), t = tr.querySelector('.ap-t').value.trim(), d = UNIT_APPS_DEFAULT[id] || {};
+    if (url && !okUrl(url)) { bad.push(unitName(id)); tr.querySelector('.ap-url').style.borderColor = 'var(--crit)'; return; }
+    if ((url || '') !== (d.url || '') || (t || '') !== (d.t || '')) ov[id] = {url, t};
+  });
+  if (bad.length) { $('#apMsg').textContent = `網址格式不對：${bad.join('、')}（只接受 https://）`; return; }
+  try { localStorage.setItem('cf.unitApps', JSON.stringify(ov)); } catch (_) {}
+  loadUnitApps(); go('apps'); setTimeout(() => { const m = $('#apMsg'); if (m) m.textContent = '已儲存'; }, 0);
+}
+function appsReset() {
+  if (!confirm('還原成預設的單位管理頁設定？')) return;
+  try { localStorage.removeItem('cf.unitApps'); } catch (_) {}
+  loadUnitApps(); go('apps');
+}
 P.map = () => {
   const red = STATIONS.filter(s => M3.sr(s) === 'r').length, pend = DECISIONS.filter(d => !d.st.startsWith('已')).length;
   const chips = STATIONS.map((s, i) => `${i === 8 ? '<span class="sep"></span>' : ''}<button data-st="${s.c}" style="--c:${M3.SC[M3.sr(s)]}" data-tip="${s.c} ${s.n}<br>在站 ${s.inn}・停留 ${s.avg ?? '—'}／${s.std} 天"><b>${M3.SHORT[i]}</b><small>${s.inn} 件</small></button>`).join('');
