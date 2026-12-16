@@ -441,7 +441,7 @@ const CASES = [
   {id:'示-D2609-012', nm:'立式百葉 PVC 新料', cust:'客戶 C', st:'NP11 RD9 技術移轉', unit:'專案管理課', pm:'PM 陳', due:'2026-12-30', l:'g', why:[], days:4, std:10}
 ];
 /* 真實資料：本機平台的 monday 同步器（sync.py → data/shared.db）。有資料時以真實值取代研發前段站點 NP01～NP08 與開發案清單 */
-const LIVE = {on: false, at: '', n: 0, stale: 0, lights: null, state: null, ecr: null};
+const LIVE = {on: false, at: '', n: 0, stale: 0, lights: null, state: null, ecr: null, dr: null};
 const CASES_DEMO = CASES.map(c => ({...c}));  // PM 頁（需登入身分才能對應真實 PM）仍用示意案件
 const DECISIONS = [
   {id:'DR-1214-01', dp:'DP-DI-04', t:'方案時程偏離：示-D2610-018 無繩捲簾 兒童安全版', by:'PM 林', at:'2026-12-10', lv:'處長', sla:3, left:-1, st:'逾時，已升級', l:'r',
@@ -519,7 +519,7 @@ const HEALTH = [
   {n:'任務管理（業務一／二／三課）', id:'看板 5032485727／5032500175／5032500396', bid:[5032485727,5032500175,5032500396], src:'monday', f:'每日', at:'12-14 06:00', l:'y', note:'必填缺漏 6.2%（> 5%）', conn:'demo'},
   {n:'客戶抱怨申訴處理單', id:'看板 2039764141', bid:[2039764141], src:'monday', f:'每日', at:'12-14 06:00', l:'g', note:'2026-12 上線，資料累積中', conn:'demo'},
   {n:'研發文管課-工作進度追蹤', id:'看板 2035851019', bid:[2035851019], src:'monday', f:'開頁即時讀取', at:'—', l:'g', note:'經 Leader View 嵌入；3D 地圖研發文管課燈號用這份資料', conn:'demo'},
-  {n:'monday 同步器：新品開發 RD1～RD10、工程變更 ECR', id:'RD1~7 大表 2033888520、執行總表 2034265329、RD8~10 大表 5006999210、RD8 試作 2068843998、RD10 試量產 5002251360、ECR 5015630571 → data/shared.db', src:'monday', f:'啟動時＋每 15 分鐘', at:'—', l:'n', note:'需從本機平台開啟；同步後流程串接、部級案件、3D 地圖的研發流程改用真實資料', conn:'demo', sync:true},
+  {n:'monday 同步器：新品開發 RD1～RD10、工程變更 ECR、設計開發申請', id:'RD1~7 大表 2033888520、執行總表 2034265329、RD8~10 大表 5006999210、RD8 試作 2068843998、RD10 試量產 5002251360、ECR 5015630571、設計開發申請 5027278477／5025788681 → data/shared.db', src:'monday', f:'啟動時＋每 15 分鐘', at:'—', l:'n', note:'需從本機平台開啟；同步後流程串接、部級案件、3D 地圖的研發流程改用真實資料', conn:'demo', sync:true},
   {n:'activity log（變更紀錄）', id:'各主要看板', src:'monday', f:'每日', at:'—', l:'n', note:'第二階段才讀取', conn:'none'},
   {n:'詢價／報價／接單', id:'業務 Excel 標準範本', src:'Excel', f:'每週上傳', at:'12-08', l:'g', note:'', conn:'demo'},
   {n:'財務處月報', id:'財務月報檔', src:'財務月報', f:'每月 10 日前', at:'12-09', l:'g', note:'細度：通路＋客戶', conn:'demo'},
@@ -548,7 +548,7 @@ function healthRow(h) {
     if (!LIVE.on) return LIVE.state && LIVE.state.error ? Object.assign({}, h, {l: 'r', note: '同步失敗：' + esc(LIVE.state.error)}) : h;
     const L = LIVE.lights || {};
     return Object.assign({}, h, {conn: 'live', at: fmtTs(LIVE.at), l: LIVE.state && LIVE.state.error ? 'y' : LIVE.stale ? 'y' : 'g',
-      note: `進行中開發案 ${LIVE.n} 件（紅 ${L.r || 0}・黃 ${L.y || 0}・綠 ${L.g || 0}）；<b>疑似 monday 狀態未更新 ${LIVE.stale} 件</b>（逾期 > 60 工作天或停留 > 標準 3 倍）${LIVE.ecr ? `；工程變更進行中 ${LIVE.ecr.counts.active} 張（疑似未更新 ${LIVE.ecr.issues.stale} 張）` : ''}${LIVE.state && LIVE.state.error ? '；最近一次同步失敗，顯示上次成功的資料' : ''} <button class="btn sm" onclick="liveSync(this)">立即同步</button>`});
+      note: `進行中開發案 ${LIVE.n} 件（紅 ${L.r || 0}・黃 ${L.y || 0}・綠 ${L.g || 0}）；<b>疑似 monday 狀態未更新 ${LIVE.stale} 件</b>（逾期 > 60 工作天或停留 > 標準 3 倍）${LIVE.ecr ? `；工程變更進行中 ${LIVE.ecr.counts.active} 張（疑似未更新 ${LIVE.ecr.issues.stale} 張）` : ''}${LIVE.dr ? `；設計開發申請進行中 ${LIVE.dr.cases.length} 張（疑似未更新 ${LIVE.dr.issues.stale} 張）` : ''}${LIVE.state && LIVE.state.error ? '；最近一次同步失敗，顯示上次成功的資料' : ''} <button class="btn sm" onclick="liveSync(this)">立即同步</button>`});
   }
   if (!h.bid) return h;
   const bs = h.bid.map(id => MONH.b[id]).filter(Boolean);
@@ -861,14 +861,27 @@ const ecrSt = () => LIVE.ecr ? LIVE.ecr.stations.map(x => ({...x, live: true, no
 function flowTab(t) { FLOWTAB = t; route(); }
 P.flow = () => {
   const card = s => { const r = s.avg == null ? null : s.avg / s.std, l = r == null ? 'n' : r > 1 ? 'r' : r >= .8 ? 'y' : 'g';
-    return `<div class="st bar-l ${l}" onclick="stationDrawer('${s.c}')"><div class="code">${s.c}</div><div class="nm">${s.n}</div><div class="ow">${s.o}</div>
+    return `<div class="st bar-l ${l}" onclick="stationDrawer('${s.key || s.c}')"><div class="code">${s.c}</div><div class="nm">${s.n}</div><div class="ow">${s.o}</div>
       <div class="row"><span>在站</span><b class="num">${s.inn}</b></div><div class="row"><span>平均／標準</span><span class="num">${s.avg ?? '—'}／${s.std} 天</span></div>
       <div class="row"><span>超時</span><span class="num">${s.ov}</span></div><div style="margin-top:4px">${s.nodata ? light('n', s.inn === '—' ? '需從本機平台開啟' : '無關卡日期') : s.live && !s.inn ? light('g', '無在站案件') : light(l)}</div></div>`; };
   return `<div class="crumb">商品營運處 › 流程串接</div><h2>流程串接圖</h2><p class="sub">站點顏色依平均停留 ÷ 標準天數（T7）：≥80% 黃、>100% 紅。點站點看案件。</p>
-  <div class="tabs"><button class="${FLOWTAB === 'rd' ? 'on' : ''}" onclick="flowTab('rd')">新品開發 RD1～RD10</button><button class="${FLOWTAB === 'ecr' ? 'on' : ''}" onclick="flowTab('ecr')">工程變更 ECR</button><button onclick="alert('原型：設計開發申請 DR01～DR06 版面相同')">設計開發申請</button><button onclick="alert('訂單到出貨：EPICOR API 尚未開放，顯示「資料未接入」')">訂單到出貨（未接入）</button></div>
-  ${FLOWTAB === 'ecr' ? ecrFlow(card) : `<div class="phase">前段：啟案 → RD7 客戶確認（週期目標 17 工作天）${LIVE.on ? ` <span class="pill cn-live">monday 真實資料・${fmtTs(LIVE.at)} 同步</span>` : ''}</div><div class="flow">${STATIONS.filter(s => !s.back).map(card).join('')}</div>
+  <div class="tabs"><button class="${FLOWTAB === 'rd' ? 'on' : ''}" onclick="flowTab('rd')">新品開發 RD1～RD10</button><button class="${FLOWTAB === 'ecr' ? 'on' : ''}" onclick="flowTab('ecr')">工程變更 ECR</button><button class="${FLOWTAB === 'dr' ? 'on' : ''}" onclick="flowTab('dr')">設計開發申請</button><button onclick="alert('訂單到出貨：EPICOR API 尚未開放，顯示「資料未接入」')">訂單到出貨（未接入）</button></div>
+  ${FLOWTAB === 'ecr' ? ecrFlow(card) : FLOWTAB === 'dr' ? drFlow(card) : `<div class="phase">前段：啟案 → RD7 客戶確認（週期目標 17 工作天）${LIVE.on ? ` <span class="pill cn-live">monday 真實資料・${fmtTs(LIVE.at)} 同步</span>` : ''}</div><div class="flow">${STATIONS.filter(s => !s.back).map(card).join('')}</div>
   <div class="phase">後段：後段啟案 → RD10 試量產完成（週期目標 29 工作天）${LIVE.on ? ` <span class="pill cn-live">monday 真實資料・${fmtTs(LIVE.at)} 同步</span>` : ''}</div><div class="flow">${STATIONS.filter(s => s.back).map(card).join('')}</div>`}`;
 };
+/* 設計開發申請 DR01～DR06（SRS DC-07 design_request）：平面設計課、行銷企劃課分兩條；標準天數＝過去 12 個月中位數 */
+const DR_TEAMS = ['平面設計課', '行銷企劃課'];
+const DR_ST0 = [['DR01','申請','申請單位'],['DR02','申請核准','申請單位主管'],['DR03','分派與需求日期協調','商業設計部（設計主管）'],['DR04','設計作業',''],['DR05','申請者確認','申請單位'],['DR06','結案','商業設計部']];
+const drSt = team => LIVE.dr && LIVE.dr.teams[team] ? LIVE.dr.teams[team].stations.map(x => ({...x, key: x.c + '|' + team, live: true, nodata: x.avg == null && x.inn > 0}))
+  : DR_ST0.map(([c, n, o]) => ({c, n, o: o || team, key: c + '|' + team, std: '—', inn: '—', avg: null, ov: '—', nodata: true}));
+function drFlow(card) {
+  const R = LIVE.dr;
+  const head = R ? `進行中 ${R.cases.length} 張（紅 ${R.lights.r}・黃 ${R.lights.y}・綠 ${R.lights.g}）；期限＝協調需求日期，沒有協調日期時用申請者的需求日期${R.issues.stale ? `；<b>疑似 monday 狀態未更新 ${R.issues.stale} 張</b>` : ''}`
+    : '設計開發申請的真實資料需從本機平台開啟（同步器讀 monday 設計開發申請單・平面設計課、行銷企劃課）。';
+  return `<div class="note" style="margin-bottom:8px">${head}</div>
+  ${DR_TEAMS.map(t => { const T = R && R.teams[t]; return `<div class="phase">${t}：申請 → 核准 → 分派 → 設計 → 申請者確認 → 結案${T ? `（過去 12 個月準時率 <b>${T.ontime.rate ?? '—'}%</b>，${T.ontime.n} 張）` : ''}${R ? ` <span class="pill cn-live">monday 真實資料・${fmtTs(LIVE.at)} 同步</span>` : ''}</div><div class="flow">${drSt(t).map(card).join('')}</div>`; }).join('')}
+  ${R ? `<div class="card" style="margin-top:14px"><h3>進行中設計開發申請</h3><p class="sub">燈號：站點停留超過標準天數，或超過期限。名稱下方為申請單位・設計人員。「申請者確認」從設計人員最晚完成日起算。</p>${caseTable(R.cases)}</div>` : ''}`;
+}
 function ecrFlow(card) {
   const E = LIVE.ecr, st = ecrSt(), lt = E && E.leadtime;
   const head = E ? `進行中 ${E.counts.active} 張（紅 ${E.lights.r}・黃 ${E.lights.y}・綠 ${E.lights.g}）；全程週期（申請 → ECN 發行）過去 12 個月中位數 <b>${lt.median ?? '—'}</b> 工作天，目標 ${lt.target}（${lt.n} 張）`
@@ -879,6 +892,12 @@ function ecrFlow(card) {
   ${E ? `<div class="card" style="margin-top:14px"><h3>進行中工程變更單</h3><p class="sub">燈號：站點停留超過標準天數，或全程超過「申請日＋${lt.target} 工作天」（目標預填）。名稱下方為變更原因・PM。</p>${caseTable(E.cases)}</div>` : ''}`;
 }
 function stationDrawer(c) {
+  const [code, team] = c.split('|');
+  if (team) {
+    const s = drSt(team).find(x => x.c === code), list = LIVE.dr ? LIVE.dr.cases.filter(x => x.team === team && x.st.startsWith(code)) : [];
+    return openDrawer(`<div class="small muted">${s.c}・${team}・${s.o}</div><h2>${s.n}</h2><p>標準 ${s.std} 工作天；在站 ${s.inn} 件、平均停留 ${s.avg ?? '—'} 天、超時 ${s.ov} 件。</p>
+     ${list.length ? caseTable(list) : `<div class="note">${LIVE.dr ? '本站目前沒有在站案件。' : '需從本機平台開啟才會顯示真實案件。'}</div>`}`);
+  }
   const ecr = c.startsWith('EC'), s = ecr ? ecrSt().find(x => x.c === c) : STATIONS.find(x => x.c === c);
   const list = (ecr ? (LIVE.ecr ? LIVE.ecr.cases : []) : CASES).filter(x => x.st.startsWith(c));
   openDrawer(`<div class="small muted">${s.c}・${s.o}</div><h2>${s.n}</h2><p>標準 ${s.std} 工作天；在站 ${s.inn} 件、平均停留 ${s.avg ?? '—'} 天、超時 ${s.ov} 件。</p>
@@ -2097,6 +2116,7 @@ function aiCtx() {
   c.平台使用說明 = {你的選單: NAV[ROLE].map(([g, items]) => `${g}：${items.map(i => i[2] ? `${i[1]}（分頁：${i[2].map(x => TN[x]).join('、')}）` : i[1]).join('、')}`),
     頁面說明: [...new Set(navItems().map(([r]) => r.split('/')[0]))].map(k => `${navName(k) || k}｜${PAGE_HELP[k] || ''}`), 通用: GEN_HELP};
   if (LIVE.ecr) c.工程變更 = {全程週期中位數: LIVE.ecr.leadtime.median, 目標工作天: LIVE.ecr.leadtime.target, 站點: LIVE.ecr.stations.map(x => ({站點: x.c + ' ' + x.n, 負責: x.o, 在站: x.inn, 平均停留: x.avg, 標準: x.std, 超時: x.ov})), 進行中: LIVE.ecr.cases.map(x => ({編號: x.id, 站點: x.st, 變更原因: x.cust, 燈號: L(x.l), 原因: x.why, 停留天數: x.days}))};
+  if (LIVE.dr) c.設計開發申請 = {各課: Object.fromEntries(Object.entries(LIVE.dr.teams).map(([t, T]) => [t, {準時率: T.ontime, 站點: T.stations.map(x => ({站點: x.c + ' ' + x.n, 在站: x.inn, 平均停留: x.avg, 標準: x.std, 超時: x.ov}))}])), 進行中: LIVE.dr.cases.map(x => ({編號: x.id, 課別: x.team, 站點: x.st, 申請單位: x.cust, 燈號: L(x.l), 原因: x.why, 停留天數: x.days}))};
   c.開發案 = CASES.map(x => ({編號: x.id, 名稱: x.nm, 客戶: LIVE.on ? undefined : x.cust, 站點: x.st, 單位: x.unit, 交期: x.due, 燈號: L(x.l), 原因: x.why, 停留天數: x.days, 標準天數: x.std}));
   c.決策 = DECISIONS.filter(d => fin || !finDec(d)).map(d => ({編號: d.id, 決策點: d.dp, 事項: d.t, 裁示層級: d.lv, 時限工作天: d.sla, 剩餘工作天: d.left, 狀態: d.st, 燈號: L(d.l), 事實: fin ? d.facts : noFin(d.facts), 選項: d.opts, 建議: d.rec, 升級紀錄: d.esc}));
   if (!fin && DECISIONS.some(finDec)) c.決策備註 = '另有財務類決策，此身分不可看';
@@ -2324,10 +2344,10 @@ function applyLive(d) {
   if (!d) return;
   for (const x of d.stations) { const t = STATIONS.find(y => y.c === x.c); if (t) Object.assign(t, {inn: x.inn, avg: x.avg, ov: x.ov, live: true, nodata: x.avg == null && x.inn > 0}); }
   CASES.splice(0, CASES.length, ...d.cases);
-  LIVE.ecr = d.ecr || null;
+  LIVE.ecr = d.ecr || null; LIVE.dr = d.dr || null;
   Object.assign(LIVE, {on: true, at: d.synced_at, n: d.cases.length, stale: (d.issues || {}).stale || 0, lights: d.lights});
   const b = document.querySelector('.demo');
-  if (b && !b.dataset.live) { b.dataset.live = 1; b.insertAdjacentHTML('beforeend', ` <b>研發流程 RD1～RD10、工程變更 ECR 與開發案清單已改用 monday 真實資料</b>（<span id="liveAt"></span> 同步）。`); }
+  if (b && !b.dataset.live) { b.dataset.live = 1; b.insertAdjacentHTML('beforeend', ` <b>研發流程 RD1～RD10、工程變更 ECR、設計開發申請與開發案清單已改用 monday 真實資料</b>（<span id="liveAt"></span> 同步）。`); }
   const a = document.getElementById('liveAt'); if (a) a.textContent = fmtTs(d.synced_at);
 }
 async function liveLoad() {
