@@ -46,6 +46,7 @@ nav a:hover{background:#f0f3f8}
 nav a.on{background:#eaf1fb;border-left-color:var(--accent);font-weight:700}
 main{flex:1;padding:20px 24px 48px;min-width:0}
 .crumb{font-size:12.5px;color:var(--ink2);margin-bottom:4px}
+.unit-app{display:flex;flex-direction:column;gap:10px;height:calc(100vh - 150px);min-height:520px}.ua-bar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.ua-frame{flex:1;width:100%;border:1px solid var(--line,#ddd);border-radius:12px;background:#fff}.bdg.app{background:#2f5fd0;color:#fff;margin-left:4px}
 h2{font-size:21px;margin:0 0 4px}
 .sub{color:var(--ink2);margin:0 0 16px;font-size:13px}
 h3{font-size:15px;margin:0 0 10px}
@@ -125,6 +126,41 @@ svg text{font-family:inherit}
 .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .tabs button{border:1px solid #cfd5dd;background:#fff;border-radius:99px;padding:4px 14px;font-size:13px}
 .tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.hm-head{display:flex;align-items:flex-end;gap:16px}
+.hm-head .sub{margin-bottom:4px}
+.hm-quick{margin-left:auto;display:flex;gap:8px;padding-bottom:6px}
+.qchip{display:inline-flex;gap:8px;align-items:center;padding:5px 12px;border:1px solid var(--border);border-radius:99px;background:#fff;font-size:13px;color:var(--ink2)}
+.qchip b{color:var(--ink);font-size:14px}
+.qchip:hover{box-shadow:0 1px 6px rgba(0,0,0,.08);text-decoration:none}
+.zone.hz{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid #e3e7ec;flex-wrap:wrap}
+.zone.hz:first-of-type{margin-top:14px}
+.zone .sum{display:inline-flex;gap:10px}
+.zone .more{margin-left:auto;font-size:13px;white-space:nowrap}
+.hk{display:flex;flex-direction:column;gap:4px;min-height:132px}
+.hk .val{font-size:30px;line-height:1.15}
+.hk .foot{justify-content:flex-start;flex-wrap:wrap;gap:4px 10px}
+.hk .spk{margin-top:auto}.hk .spk svg{width:100%}
+.lead{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:center}
+.lead-s .lr{display:grid;grid-template-columns:1fr auto 64px;gap:8px;align-items:baseline;padding:9px 0;border-bottom:1px solid #eef1f5}
+.lead-s .lr:last-child{border-bottom:0}
+.lead-s i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.lead-s b{font-size:18px}
+.dl{font-size:12px;text-align:right}.dl.up{color:#006c10}.dl.dn{color:#b3262a}
+.lead-c svg{width:100%;height:auto}
+.lead-g{grid-column:1/-1;border-top:1px solid #eef1f5;padding-top:12px}
+.lg-read{display:flex;gap:10px;align-items:flex-start;background:#f6f8fb;border-radius:8px;padding:10px 12px}
+.lg-read .lt{margin-top:4px}.lg-read b{font-size:14px}.lg-read .small{margin-top:2px}
+.lg-how{margin-top:10px;font-size:13px}
+.lg-how summary{cursor:pointer;color:var(--accent);font-weight:700;padding:4px 0}
+.lg-how p,.lg-how ol{margin:6px 0}.lg-how ol{padding-left:20px}.lg-how li{margin:4px 0}
+.attn .card{background:#fafbfc}
+.divs{display:flex;gap:12px;flex-wrap:wrap}.divs .card{flex:1;min-width:200px;padding:10px 14px}
+@media (max-width:1100px){.lead{grid-template-columns:1fr}.hm-head{flex-wrap:wrap}.hm-quick{margin-left:0}}
+.subnav{margin:-6px 0 14px;padding-bottom:12px;border-bottom:1px solid #e3e7ec}
+.m3 .subnav.hud{left:14px;top:12px;margin:0;padding:4px;border:0;background:rgba(255,255,255,.88);border-radius:99px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.m3.has-sub .ttl{top:58px}
+#nav a .nc{float:right;font-size:11px;color:var(--ink3);background:#eef1f5;border-radius:99px;padding:0 7px;margin-top:2px}
+#nav a.on .nc{background:#fff}
 .lock{color:var(--ink3);font-size:12.5px}
 .ms{display:flex;gap:4px;align-items:center}
 .ms span{flex:1;height:8px;border-radius:4px;background:#e4e8ee}
@@ -490,7 +526,21 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const light = (l, txt) => `<span class="lt lt-${l}"><i></i>${txt ?? LBL[l]}</span>`;
 let ROLE = 'gm';
-const canFin = () => ['chair','gm','div'].includes(ROLE);
+/* 角色權限（人員與權限頁可調整；原型存在這台電腦的瀏覽器） */
+const PERM_ROLES = [['chair','董事長'],['gm','總經理'],['div','處長'],['dept','部主管'],['pm','PM'],['admin','研發文管課（平台管理）'],['viewer','檢視者']];
+const PERM_DEF = [
+  ['scope', '可看的資料範圍', {chair:'集團全部', gm:'集團全部', div:'本處全部', dept:'本部明細；其他部只看燈號與件數', pm:'自己負責的開發案與決策', admin:'全部（不含財務金額）', viewer:'被授權的頁面'}],
+  ['fin', '看財務數字（營收、毛利、金額）', {chair:1, gm:1, div:1, dept:0, pm:0, admin:0, viewer:0}],
+  ['dec', '裁示決策', {chair:'—', gm:'總經理層級', div:'處長層級', dept:'部主管層級', pm:'只能發起', admin:'—', viewer:'—'}],
+  ['stdp', '提出判斷標準修正', {chair:0, gm:1, div:1, dept:1, pm:0, admin:1, viewer:0}],
+  ['stda', '審查／核定判斷標準', {chair:'—', gm:'核定', div:'審查', dept:'—', pm:'—', admin:'—', viewer:'—'}],
+  ['ai', 'Micai 可讀的資料', {chair:'集團全部', gm:'集團全部', div:'集團全部', dept:'商品營運處（不含財務）', pm:'開發案、決策、站點', admin:'集團全部（不含財務）', viewer:'只有導覽'}],
+  ['users', '維護人員與權限', {chair:0, gm:0, div:0, dept:0, pm:0, admin:1, viewer:0}]
+];
+let PERM_EDIT = {};
+try { PERM_EDIT = JSON.parse(localStorage.getItem('proto_perm') || '{}'); } catch (_) {}
+const permOn = (k, r) => { const e = PERM_EDIT[k + '.' + r]; return e != null ? !!e : !!(PERM_DEF.find(x => x[0] === k) || [, , {}])[2][r]; };
+const canFin = () => permOn('fin', ROLE);
 const FIN_LOCK = '<span class="lock">🔒 財務數字僅限高層</span>';
 
 function spark(vals, w = 120, h = 30) {
@@ -561,17 +611,28 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
 /* =====================================================================
    導覽（依身分）
    ===================================================================== */
+/* 左側選單：每個入口只放一件事；同類頁面收進入口，在頁面上方用分頁切換。
+   項目格式：[路由, 名稱] 或 [第一頁路由, 入口名稱, [分頁路由...]] */
+const TN = {strategy: '策略執行', pain: '經營痛點', leading: '領先指標', division: '處級駕駛艙', flow: '流程串接', capacity: '人力負荷', risks: '風險',
+  'dept/curt': '窗簾營運部', 'dept/dev': '窗簾開發部', 'dept/bd': '商業設計部', 'dept/rdc': '研發中心', 'dept/di': '直屬單位', org: '組織流程地圖', map: '3D 營運地圖', 'unit/dcc': '研發文管課・管理狀態',
+  standards: '指標參數設定', health: '資料健康', 'standards/kpi': '單位 KPI', 'standards/case': '案件時效', 'standards/dp': '決策點與層級', 'standards/risk': '風險分級',
+  'standards/rule': '負荷、通知與彙總', 'standards/all': '全部 158 項'};
+const G_GOAL = ['strategy', 'pain', 'leading'], G_OPS = ['division', 'flow', 'capacity', 'risks'], G_MAP = ['org', 'map'], G_SYS = ['standards', 'health'];
+const G_DEPT = ['dept/curt', 'dept/dev', 'dept/bd', 'dept/rdc', 'dept/di'], G_STD = ['standards/kpi', 'standards/case', 'standards/dp', 'standards/risk', 'standards/rule', 'standards/all'];
 const NAV = {
-  chair: [['高層', [['home','集團總覽'],['org','組織流程地圖'],['strategy','策略執行'],['pain','經營痛點'],['decisions','待我決策'],['map','3D 營運地圖']]], ['明細', [['risks','風險'],['leading','領先指標']]]],
-  gm:    [['高層', [['home','集團總覽'],['org','組織流程地圖'],['strategy','策略執行'],['leading','領先指標'],['pain','經營痛點'],['decisions','決策'],['map','3D 營運地圖']]], ['處部', [['division','商品營運處'],['flow','流程串接'],['capacity','人力負荷'],['risks','風險']]], ['管理', [['standards','指標參數設定'],['health','資料健康']]]],
-  div:   [['處部', [['division','處級駕駛艙'],['flow','流程串接'],['capacity','人力負荷'],['risks','風險'],['decisions','決策'],['pain','經營痛點']]], ['部', [['dept/curt','窗簾營運部'],['dept/dev','窗簾開發部'],['dept/bd','商業設計部'],['dept/rdc','研發中心'],['dept/di','直屬單位']]], ['管理', [['org','組織流程地圖'],['standards','指標參數設定'],['health','資料健康'],['map','3D 營運地圖']]]],
-  dept:  [['本部', [['dept/dev','窗簾開發部'],['decisions','決策'],['risks','風險'],['capacity','人力負荷']]], ['參考', [['division','處級駕駛艙'],['flow','流程串接'],['standards','指標參數設定']]]],
-  pm:    [['我的工作', [['pm','我的開發案'],['decisions','我發起的決策']]]],
-  admin: [['維護', [['standards','指標參數設定'],['health','資料健康']]], ['檢視', [['home','集團總覽'],['org','組織流程地圖'],['division','處級駕駛艙'],['flow','流程串接'],['map','3D 營運地圖']]]]
+  chair: [['高層', [['home', '集團總覽'], ['decisions', '待我決策'], ['strategy', '策略與改善', G_GOAL], ['risks', '風險'], ['org', '營運地圖', G_MAP]]]],
+  gm:    [['高層', [['home', '集團總覽'], ['decisions', '決策'], ['strategy', '策略與改善', G_GOAL], ['org', '營運地圖', G_MAP]]], ['處部', [['division', '商品營運處', G_OPS]]], ['管理', [['standards', '設定與資料', G_SYS]]]],
+  div:   [['處部', [['division', '商品營運處', G_OPS], ['dept/curt', '各部', G_DEPT], ['decisions', '決策'], ['pain', '經營痛點']]], ['管理', [['org', '營運地圖', G_MAP], ['standards', '設定與資料', G_SYS]]]],
+  dept:  [['本部', [['dept/dev', '窗簾開發部'], ['decisions', '決策']]], ['參考', [['division', '商品營運處', G_OPS], ['standards', '指標參數設定']]]],
+  pm:    [['我的工作', [['pm', '我的開發案'], ['decisions', '我發起的決策']]]],
+  admin: [['設定維護', [['users', '人員與權限'], ['standards/rd', 'RD 站點標準天數'], ['standards/kpi', '指標與判斷標準', G_STD], ['health', '資料健康']]], ['檢視', [['home', '集團總覽'], ['division', '商品營運處', ['division', 'flow']], ['org', '營運地圖', G_MAP]]]]
 };
-const HOME = {chair:'home', gm:'home', div:'division', dept:'dept/dev', pm:'pm', admin:'standards'};
+/* 目前路由屬於哪個入口（含分頁） */
+const navOf = r => { for (const [, items] of NAV[ROLE]) for (const it of items) if (it[0] === r || (it[2] && it[2].includes(r))) return it; return null; };
+const HOME = {chair:'home', gm:'home', div:'division', dept:'dept/dev', pm:'pm', admin:'users'};
 function renderNav(route) {
-  $('#nav').innerHTML = NAV[ROLE].map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([r, n]) => `<a href="#/${r}" class="${route === r ? 'on' : ''}">${n}</a>`).join('')).join('');
+  const cur = navOf(route);
+  $('#nav').innerHTML = NAV[ROLE].map(([g, items]) => `<div class="grp">${g}</div>` + items.map(it => `<a href="#/${it[0]}" class="${cur === it ? 'on' : ''}">${it[1]}${it[2] ? `<span class="nc">${it[2].length}</span>` : ''}</a>`).join('')).join('');
 }
 
 /* =====================================================================
@@ -579,39 +640,78 @@ function renderNav(route) {
    ===================================================================== */
 const P = {};
 
+/* 領先指標「怎麼看」：本月一句話解讀（依數字自動產生）＋可展開的看法說明 */
+function leadGuide() {
+  const L = LEAD, n = L.rfq.length, s3 = (a, k) => a.slice(n - 3 - k, n - k).reduce((x, y) => x + y, 0);
+  const pct = a => Math.round((s3(a, 0) / s3(a, 3) - 1) * 100);
+  const fr = Math.round((pct(L.rfq) + pct(L.quote)) / 2);
+  const cv = Math.round(L.order[n - 1] / L.quote[n - 1] * 100), cv0 = Math.round(L.order[n - 2] / L.quote[n - 2] * 100), dc = cv - cv0;
+  const up = fr >= 3, dn = fr <= -3, cdn = dc <= -2, cup = dc >= 2;
+  const [l, msg, ask] = up && cdn ? ['y', '生意機會變多，但成交變差', '報價變多，為什麼成交反而少？是價格、交期還是產品競爭力？']
+    : up ? ['g', '生意機會變多，成交也維持', '前段增加，未來幾個月營收可望跟上；留意產能與交期是否跟得上。']
+    : dn && cdn ? ['r', '生意機會變少，成交也變差', '最需要注意：詢價為什麼變少？報價後為什麼沒成交？']
+    : dn ? ['y', '生意機會變少，但成交率維持', '未來營收可能下滑；詢價變少是市場淡季、客戶流失，還是業務開發不足？']
+    : cdn ? ['y', '詢價、報價持平，但成交變差', '報價後為什麼沒成交？'] : ['g', '詢價、報價與成交都持平', '維持觀察。'];
+  return `<div class="lg-read">${light(l, '')}<div><b>本月怎麼看：${msg}</b>
+    <div class="small">詢價、報價近 3 個月比前 3 個月 ${fr >= 0 ? '+' : ''}${fr}%；報價轉接單 ${cv0}% → ${cv}%（${dc >= 0 ? '+' : ''}${dc} pt）。建議追問：${ask}</div>
+    <div class="small muted">以上為示意資料的自動解讀；這裡的燈號只表示方向，不是正式門檻判定。</div></div></div>
+  <details class="lg-how"><summary>怎麼看領先指標？（1 分鐘看懂）</summary>
+    <p><b>是什麼：</b>營收、毛利是「結果」，月結出來時事情已經發生。詢價 → 報價 → 接單是「前面的動作」，接單要過幾個月才變成營收，所以看這三個數字可以比財務月報更早知道方向。</p>
+    <ol>
+      <li><b>看方向：</b>詢價、報價連續上升，未來幾個月營收可能跟上；連續下滑就是提早警訊。</li>
+      <li><b>看轉換率（接單 ÷ 報價）：</b>件數變多但轉換率下降，代表「來問的人變多，成交比例變低」，原因可能是價格、交期或產品競爭力，要追問業務。</li>
+      <li><b>和經營成果對照：</b>領先指標上升但營收沒跟上（或相反）時，平台不自動下結論，兩者並列，由業務或財務補充原因。</li>
+    </ol>
+    <p class="muted small">為什麼不給紅黃綠燈：還沒有「詢價多少算正常」的基準，資料累積 6 個月後由總經理訂門檻（待確認）。從詢價到變成營收約需幾個月也待確認，需業務、財務提供。</p>
+  </details>`;
+}
 P.home = () => {
-  const k = KPI.curt;
-  const fin = (x) => canFin() ? `<div class="val num">${x.v}</div>` : `<div class="val">${FIN_LOCK}</div>`;
-  const tile = x => `<div class="card kpi bar-l ${x.l}"><div class="lab">${x.n}</div>${fin(x)}<div class="foot">${light(x.l)}${canFin() ? spark(x.t) : ''}</div><div class="small muted">${x.th}</div></div>`;
+  const k = KPI.curt.slice(0, 4);
+  const lk = r => navHas(r) ? ` click" onclick="go('${r}')` : '';
+  const cnt = ls => ['r', 'y', 'g'].map(l => [l, ls.filter(x => x === l).length]).filter(([, n]) => n).map(([l, n]) => light(l, `${n} ${LBL[l]}`)).join('');
+  const head = (no, t, sum, tag, r, rt) => `<div class="zone hz"><h3>${no} ${t}</h3><span class="sum">${sum}</span><span class="tag">${tag}</span>${r && navHas(r) ? `<a class="more" href="#/${r}">${rt} ›</a>` : ''}</div>`;
+  const tile = x => `<div class="card kpi hk bar-l ${x.l}${lk('dept/curt')}"><div class="lab">${x.n}</div>${canFin() ? `<div class="val num">${x.v}</div>` : `<div class="val">${FIN_LOCK}</div>`}
+    <div class="foot">${light(x.l)}<span class="muted">${x.th}</span></div>${canFin() ? `<div class="spk">${spark(x.t, 220, 34)}</div>` : ''}</div>`;
+  const st = [
+    {n: '策略重點項目', v: '5 項', pre: 1, l: 'r', f: `${light('r', '1 紅')}${light('y', '2 黃')}${light('n', '1 灰')}`, r: 'strategy'},
+    {n: '決策後續行動如期完成率', v: '83%', l: 'y', f: `${light('y')}<span class="muted">門檻 ≥85% 綠</span>`, r: 'decisions'},
+    {n: '經營痛點（12 項）', v: '2 紅・6 黃', l: 'r', f: `${light('n', '4 項第二階段接入')}`, r: 'pain'},
+    {n: '開發案轉訂單率（領先）', v: '34%', l: 'n', f: `<span class="muted">只看趨勢，不給燈號</span>`, r: 'leading', sp: KPI.curt[7].t}
+  ];
+  const stile = x => `<div class="card kpi hk bar-l ${x.l === 'n' ? '' : x.l}${lk(x.r)}"><div class="lab">${x.n}</div><div class="val">${x.v}${x.pre ? ' <span class="pill pre">預填</span>' : ''}</div><div class="foot">${x.f}</div>${x.sp ? `<div class="spk">${spark(x.sp, 220, 34)}</div>` : ''}</div>`;
+  const ld = [['詢價', LEAD.rfq, 'var(--s1)'], ['報價', LEAD.quote, 'var(--s2)'], ['接單', LEAD.order, 'var(--s3)']];
+  const dlt = a => { const d = a[a.length - 1] - a[a.length - 2]; return `<span class="dl ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : '－ '}${d}</span>`; };
   const exc = [
-    ['r','窗簾開發部 紅燈：紅燈案件占在手 22%（11／50），嚴重逾期 2 件','dept/dev'],
+    ['r','窗簾開發部紅燈：紅燈案件占在手 22%（11／50），嚴重逾期 2 件','dept/dev'],
     ['r','決策逾時：DP-DI-04 方案時程偏離（示-D2610-018），已升級總經理','decision/DR-1214-01'],
     ['r','紅燈風險 2 件：無繩捲簾法規認證延誤、客戶 A 報價毛利不足','risks'],
     ['r','策略項目紅燈：S2-01 丈量與安裝輔助方案（里程碑逾期 > 14 天）','strategy'],
     ['y','趨勢惡化：開發案準時率連續 11 期下降（86% → 74%）','dept/dev'],
     ['y','趨勢惡化：需求退單率連續 3 期上升（16% → 18%）','pain']
   ];
-  return `<div class="crumb">集團</div><h2>集團總覽</h2><p class="sub">預設只看例外（U3）。2026-12-14 資料；財務月報為 11 月。</p>
-  <div class="grid g2">
-   <div class="card"><h3>需要注意的例外（Top）</h3><ul class="exc">${exc.map(([l, t, r]) => `<li>${light(l, '')} <a href="#/${r}">${t}</a></li>`).join('')}</ul></div>
-   <div class="card"><h3>待我決策</h3><table><tr><th>決策</th><th>層級</th><th>剩餘</th></tr>
-     ${DECISIONS.filter(d => d.st.startsWith('待') || d.st.startsWith('逾')).map(d => `<tr class="click" onclick="go('decision/${d.id}')"><td>${esc(d.t)}<div class="small muted">${d.dp}・${d.by}</div></td><td>${d.lv}</td><td>${d.left < 0 ? light('r', '逾時 ' + (-d.left) + ' 天') : light(d.left === 0 ? 'y' : 'g', d.left + ' 工作天')}</td></tr>`).join('')}</table></div>
+  const dec = DECISIONS.filter(d => d.st.startsWith('待') || d.st.startsWith('逾')), late = dec.filter(d => d.left < 0).length;
+  return `<div class="hm-head"><div><div class="crumb">集團</div><h2>集團總覽</h2><p class="sub">資料日期 2026-12-14・財務月報為 11 月・<span class="pill pre">示意資料</span></p></div>
+    <div class="hm-quick"><a class="qchip" href="#hm-attn" onclick="event.preventDefault();$('#hm-attn').scrollIntoView({behavior:'smooth'})">待我決策 <b>${dec.length}</b>${late ? `<span class="lt lt-r"><i></i>逾時 ${late}</span>` : ''}</a>
+    <a class="qchip" href="#hm-attn" onclick="event.preventDefault();$('#hm-attn').scrollIntoView({behavior:'smooth'})">例外 <b>${exc.length}</b></a></div></div>
+  ${head('①', '經營成果', cnt(k.map(x => x.l)), '窗簾營運部・財務月報每月 10 日前', 'dept/curt', '看窗簾營運部')}
+  <div class="grid g4">${k.map(tile).join('')}</div>
+  ${head('②', '策略與改善', cnt(['r', 'y', 'r']), '策略清單為預填範例，待總經理室資料替換', 'strategy', '看策略與改善')}
+  <div class="grid g4">${st.map(stile).join('')}</div>
+  ${head('③', '領先指標', '', '業務 Excel 每週上傳・v1 只看趨勢，不給燈號', 'leading', '看領先指標')}
+  <div class="card lead"><div class="lead-s">${ld.map(([n, a, c]) => `<div class="lr"><span><i style="background:${c}"></i>${n}（12 月）</span><b class="num">${a[a.length - 1]} 件</b>${dlt(a)}</div>`).join('')}
+    <div class="lr"><span>報價 → 接單</span><b class="num">${Math.round(LEAD.order[11] / LEAD.quote[11] * 100)}%</b><span class="dl muted">上月 ${Math.round(LEAD.order[10] / LEAD.quote[10] * 100)}%</span></div></div>
+    <div class="lead-c">${lineChart(ld.map(([n, v, c]) => ({n, v, c})), MONTHS, {unit: ' 件', w: 960, h: 250})}</div>
+    <div class="lead-g">${leadGuide()}</div></div>
+  <div class="zone hz" id="hm-attn"><h3>④ 例外與待我決策</h3><span class="tag">細節追蹤用；上方燈號有紅黃時從這裡找原因</span></div>
+  <div class="grid g2 attn">
+   <div class="card"><h3>例外清單 <span class="muted small">${exc.length} 項</span></h3><ul class="exc">${exc.map(([l, t, r]) => `<li>${light(l, '')} <a href="#/${r}">${t}</a></li>`).join('')}</ul></div>
+   <div class="card"><h3>待我決策 <span class="muted small">${dec.length} 件</span></h3><table><tr><th>決策</th><th>層級</th><th>剩餘</th></tr>
+     ${dec.map(d => `<tr class="click" onclick="go('decision/${d.id}')"><td>${esc(d.t)}<div class="small muted">${d.dp}・${d.by}</div></td><td>${d.lv}</td><td>${d.left < 0 ? light('r', '逾時 ' + (-d.left) + ' 天') : light(d.left === 0 ? 'y' : 'g', d.left + ' 工作天')}</td></tr>`).join('')}</table></div>
   </div>
-  <div class="zone"><h3>① 經營成果</h3><span class="tag">窗簾營運部；財務月報每月 10 日前</span></div>
-  <div class="grid g4">${k.slice(0, 4).map(tile).join('')}</div>
-  <div class="zone"><h3>② 策略執行</h3><span class="tag">策略清單為預填範例，待總經理室資料替換</span></div>
-  <div class="grid g4">
-    <div class="card kpi click" onclick="go('strategy')"><div class="lab">重點項目</div><div class="val">5 項 <span class="pill pre">預填</span></div><div class="foot">${light('r', '1 紅')} ${light('y', '2 黃')} ${light('n', '1 灰')}</div></div>
-    <div class="card kpi"><div class="lab">決策後續行動如期完成率</div><div class="val num">83%</div><div class="foot">${light('y')}<span>門檻 ≥85% 綠</span></div></div>
-    <div class="card kpi click" onclick="go('pain')"><div class="lab">經營痛點（12 項）</div><div class="val">2 紅・6 黃</div><div class="foot">${light('n', '4 項資料未接入／第二階段')}</div></div>
-    <div class="card kpi"><div class="lab">開發案轉訂單率（領先）</div><div class="val num">34%</div><div class="foot"><span class="muted">只看趨勢</span>${spark(KPI.curt[7].t)}</div></div>
-  </div>
-  <div class="zone"><h3>③ 領先指標</h3><span class="tag">業務 Excel 每週上傳；v1 不給燈號</span></div>
-  <div class="card">${lineChart([{n:'詢價', v:LEAD.rfq, c:'var(--s1)'},{n:'報價', v:LEAD.quote, c:'var(--s2)'},{n:'接單', v:LEAD.order, c:'var(--s3)'}], MONTHS, {unit:' 件'})}</div>
-  <div class="zone"><h3>各處燈號</h3><span class="tag">v1 只接入商品營運處・<a href="#/org">看集團組織流程地圖 →</a></span></div>
-  <div class="grid g4">
-    <div class="card click bar-l r" onclick="go('division')"><b>商品營運處</b><div>${light('r')}</div><div class="small muted">窗簾開發部紅燈（案件比例 22%）</div></div>
-    ${['窗簾製造處（第二階段）','北美市場銷售處','財務處'].map(n => `<div class="card bar-l"><b>${n}</b><div>${light('n', '尚未接入')}</div></div>`).join('')}
+  <div class="zone hz"><h3>各處燈號</h3><span class="tag">v1 只接入商品營運處</span>${navHas('org') ? '<a class="more" href="#/org">看組織流程地圖 ›</a>' : ''}</div>
+  <div class="divs">
+    <div class="card bar-l r${lk('division')}"><b>商品營運處</b> ${light('r')}<div class="small muted">窗簾開發部紅燈（案件比例 22%）</div></div>
+    ${['窗簾製造處（第二階段）', '北美市場銷售處', '財務處'].map(n => `<div class="card bar-l"><b>${n}</b> ${light('n', '尚未接入')}</div>`).join('')}
   </div>`;
 };
 
@@ -787,7 +887,8 @@ P.leading = () => {
   return `<div class="crumb">集團 › 領先指標</div><h2>領先指標</h2><p class="sub">v1 只看趨勢與去年同期，不給燈號；累積 6 個月後由總經理定門檻。在手訂單 v1 用業務 Excel，EPICOR 開放後改 ERP。</p>
   <div class="grid g2"><div class="card"><h3>近 12 個月漏斗（件）</h3>${fun.map(f => `<div style="display:flex;align-items:center;gap:10px;margin:8px 0" data-tip="${f[0]}：${f[1]} 件"><span style="width:80px">${f[0]}</span><svg width="320" height="22"><rect x="0" y="3" width="${f[1] / tot[0] * 320}" height="16" rx="4" fill="${f[2]}"/></svg><span class="num">${f[1]}</span></div>`).join('')}
    <div class="small muted">報價轉換率（接單 ÷ 報價）${(tot[2] / tot[1] * 100).toFixed(0)}%</div></div>
-   <div class="card"><h3>月趨勢</h3>${lineChart([{n:'詢價', v:LEAD.rfq, c:'var(--s1)'},{n:'報價', v:LEAD.quote, c:'var(--s2)'},{n:'接單', v:LEAD.order, c:'var(--s3)'}], MONTHS, {unit:' 件', w:520})}</div></div>`;
+   <div class="card"><h3>月趨勢</h3>${lineChart([{n:'詢價', v:LEAD.rfq, c:'var(--s1)'},{n:'報價', v:LEAD.quote, c:'var(--s2)'},{n:'接單', v:LEAD.order, c:'var(--s3)'}], MONTHS, {unit:' 件', w:520})}</div></div>
+  <div class="card" style="margin-top:14px">${leadGuide()}</div>`;
 };
 
 /* =====================================================================
@@ -796,7 +897,21 @@ P.leading = () => {
    ===================================================================== */
 const STD_ALL = [[1,"全公司","單位 KPI","K1","最少樣本","當期件數少於門檻只顯示數字，燈號為灰色「樣本不足」","5 件","","設計建議",""],[2,"全公司","單位 KPI","K2","趨勢惡化","連續 N 期變差，即使綠燈也標「惡化中」，列入高層例外清單","3 期","","設計建議",""],[3,"全公司","單位 KPI","K3","計算週期","每項 KPI 註明週、月或滾動 90 天，以及期限定義","依 KPI","","設計建議",""],[4,"全公司","人力負荷","L0","課負荷率","在手案件加權數 ÷（每人標準件數 × 人數）","> 100% 紅、85–100% 黃","","已定案（2026-12-14）",""],[5,"全公司","人力負荷","L1","個人負荷","個人在手件數 > 每人標準件數 × 倍數 → 黃；只有部主管看得到","1.2 倍","","設計建議",""],[6,"全公司","人力負荷","L2","持續過載","課負荷連續 N 週紅 → 風險候選，並提示資源調度決策 DP-DI-01","4 週","","設計建議",""],[7,"全公司","風險","R1","衝擊／可能性分級","衝擊 × 可能性：≥ 15 紅、8–14 黃、≤ 7 綠；金額基準見 PRD §6.2","沿用 PRD §6.2","","PRD §6.2",""],[8,"全公司","風險","R3","自動觸發風險候選","開發案專案判定紅燈、嚴重逾期、KPI 連續 2 期紅、課負荷持續過載","如說明","","紅燈自動產生已定案（CR-28）",""],[9,"全公司","風險","R4","風險更新頻率","超過期限沒更新標「未追蹤」","紅每週、黃每 2 週","","設計建議",""],[10,"全公司","風險","R5","風險結案","對策完成並經部主管確認；紅燈風險需處長確認","如說明","","設計建議",""],[11,"全公司","決策","D2","各層級決策時限","超過就升級上一層","部主管 2、處長 3、總經理 5 工作天","","SRS DC-05 SLA",""],[12,"全公司","決策","D3","事前決策／事後報備","每個決策點標明要先核准或事後報備","金額或客戶門檻以上一律事前決策","","設計建議",""],[13,"全公司","決策","D4","決策包最低資料","選項、影響金額、影響客戶與時程、建議方案、相關負荷與風險","缺少不能送出","","設計建議",""],[14,"全公司","決策","D5","後續行動逾期","逾期當天通知負責人與部主管；逾期超過 N 天通知原決策者","3 工作天","","已定案（2026-12-14）",""],[15,"全公司","升級與通知","N1","通知對象與管道","黃：處長；紅：處長＋總經理；衝擊 5：加董事長","Email、Teams、LINE","","已定案（2026-12-14）",""],[16,"全公司","升級與通知","N2","通知合併","紅燈即時；黃燈併入每日摘要","每日 08:30","","設計建議",""],[17,"全公司","升級與通知","N3","不重複通知","同一事件同一人 N 小時內不重複；升級時再通知","24 小時","","設計建議",""],[18,"全公司","彙總","U1","課燈號（案件比例）","紅燈件數占在手 ≥ 紅門檻或有嚴重逾期 → 紅；≥ 黃門檻 → 黃；再與 KPI、風險取最嚴重","紅 20%、黃 10%","","設計建議",""],[19,"全公司","彙總","U2","部、處燈號","取下層最嚴重，並顯示原因與件數","如說明","","設計建議",""],[20,"全公司","彙總","U3","高層例外清單","紅燈單位、紅燈風險、決策逾時、策略紅燈、嚴重逾期 Top N、趨勢惡化","Top 10","","設計建議",""],[21,"全公司","彙總","U4","灰燈","資料過期、標準未訂、樣本不足一律灰色，不當作綠燈","如說明","","設計建議",""],[22,"全公司","資料品質","Q1","必填缺漏率","負責人、期限、狀態缺漏率（依單位）","> 5% 黃、> 10% 紅","","設計建議",""],[23,"全公司","資料品質","Q2","資料過期","超過更新頻率 1.5 倍顯示灰燈；財務月報每月 10 日","1.5 倍","","SRS CR-03",""],[24,"全公司","資料品質","Q3","資料可信度","Q1 紅的單位燈號旁加註「資料可信度低」","如說明","","設計建議",""],[25,"全公司","標準治理","G1","設定與修正","v1 直接採用建議值試行；之後由平台負責人在本頁修正；試行期結束後由總經理核定","如說明","","使用者決定（2026-12-14）",""],[26,"全公司","標準治理","G2","檢討頻率","依實際資料分布檢討（黃燈占比過高代表門檻太嚴）","每季；每年重訂","","設計建議",""],[27,"全公司","標準治理","G3","試行期","只顯示燈號、不發通知","上線第 1 個月","","設計建議",""],[28,"全公司","案件時效","T2","逾期分級","逾期即紅；逾期超過門檻為「嚴重逾期」，升級到處長","嚴重逾期：5 工作天","","設計建議",""],[29,"全公司","案件時效","T3","接手時限","交出後超過門檻沒有人接手 → 黃","2 工作天","","設計建議",""],[30,"全公司","案件時效","T4","停滯","在手案件連續 N 天沒有任何更新 → 黃；2N → 紅（需 monday 變更紀錄）","黃 5、紅 10 工作天","","設計建議",""],[31,"全公司","案件時效","T5","反覆退回","同一案件同一站退回次數","黃 2 次、紅 3 次","","設計建議",""],[32,"全公司","案件時效","T6","一再延期","同一案件期限延後次數 ≥ 門檻 → 黃，列入處長清單","2 次","","設計建議",""],[33,"全公司","案件時效","T7","站點超時","停留天數達目標 80% → 黃；超過目標 → 紅","黃 80%、紅 100%（各站標準天數見「RD 站點標準天數」頁）","","RD 站點標準天數",""],[34,"全公司","案件時效","T8","需求變更","PM 派工後「需求項目」變更次數 ≥ 門檻 → 黃；≥ 紅門檻 → 紅（總經理痛點 #2、#7）","黃 2 次、紅 3 次","","設計建議（v0.8，需 monday 變更紀錄）",""],[35,"RD 站點標準天數","RD 標準天數","NP01","業務申請（啟案 → 部級簽核）","業務開發需求單審核","1 工作天","","過去 12 個月中位數 0，取 1",""],[36,"RD 站點標準天數","RD 標準天數","NP02","PM 派工","PM 確認及派工、開發計畫表","1 工作天","","過去 12 個月中位數 1",""],[37,"RD 站點標準天數","RD 標準天數","NP03","RD1~2 前端開發（開發、包裝）","競品分析、專利搜尋、可行性評估、開發分析報告","20 工作天（4 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：前端開發 4 週；歷史中位數 13",""],[38,"RD 站點標準天數","RD 標準天數","NP04","RD3 設計圖面","設計圖面、測試報告；圖面需求可結單","10 工作天（2 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：物料圖 1～2 週／單一物件取上限；歷史中位數 8.5",""],[39,"RD 站點標準天數","RD 標準天數","NP04-a","RD3 線圖／爆炸圖／沖孔圖（只有這類圖面時）","每個產品品項","5 工作天（1 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）",""],[40,"RD 站點標準天數","RD 標準天數","NP05","RD4 樣品製作（開發，CF）","部件製備、樣品組裝、主管審核、樣品審查","5 工作天（1 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：樣品 CF 1 週；歷史中位數 12",""],[41,"RD 站點標準天數","RD 標準天數","NP05-a","RD4 樣品製作（開發，海外）","含寄送","10 工作天（1 週＋5 天）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：海外 1 週＋5 天（寄送）",""],[42,"RD 站點標準天數","RD 標準天數","NP05-b","RD4 包裝樣品","送樣包裝","8 工作天（1.5 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：包材相關「中」1.5 週；歷史中位數 12",""],[43,"RD 站點標準天數","RD 標準天數","NP06","RD5 開發測試（成品、物料測試）","測試申請、測試、測試結果審核","15 工作天（3 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：成品測試 2～4 週（主管提案、未定案）取中間；歷史中位數 0（日期多為事後補填）",""],[44,"RD 站點標準天數","RD 標準天數","NP06-a","RD5 包裝測試（CF）","壓箱／摔箱","10 工作天（2 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：1 週＋樣品準備（CF 1 週）",""],[45,"RD 站點標準天數","RD 標準天數","NP06-b","RD5 包裝測試（海外）","壓箱／摔箱","13 工作天（2.5 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：1 週＋樣品準備（海外 1.5 週）",""],[46,"RD 站點標準天數","RD 標準天數","NP06-c","RD5 包材相關（中：有出過圖紙、修改規格）","設計、圖面、試裝、DWP","8 工作天（1.5 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：易 1 週、中 1.5 週、難 3 週",""],[47,"RD 站點標準天數","RD 標準天數","NP06-d","RD5 包材相關（易：出過貨只需試裝）","","5 工作天（1 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）",""],[48,"RD 站點標準天數","RD 標準天數","NP06-e","RD5 包材相關（難：重新設計）","","15 工作天（3 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）",""],[49,"RD 站點標準天數","RD 標準天數","NP07","RD6 成本分析（成窗料工費）","物料詢價＋工時工序＋成本分析表、PM 主管審核","15 工作天（3 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：成窗料工費 3 週；歷史中位數 2",""],[50,"RD 站點標準天數","RD 標準天數","NP07-a","RD6 只有工時工序","需有樣品","5 工作天（1 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）",""],[51,"RD 站點標準天數","RD 標準天數","NP07-b","RD6 只有物料詢價","","5 工作天（1 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）",""],[52,"RD 站點標準天數","RD 標準天數","NP08","RD7 客戶確認","PM 確認、業務送客戶確認樣品","10 工作天（2 週）","","Excel「202607月」：設計圖需 BD 等客戶確認（2 週）；歷史 PM 確認中位數 1",""],[53,"RD 站點標準天數","RD 標準天數","NP09","後段申請與 PM 計畫","開發計畫、計畫審核、新品說明會","2 工作天","","過去 12 個月中位數 1＋1",""],[54,"RD 站點標準天數","RD 標準天數","NP10","RD8 試作（全新產品）","產品技轉文件、BOM 建立、製作規範通知、試作","20 工作天（4 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：技術文件全新 4 週；歷史中位數 21",""],[55,"RD 站點標準天數","RD 標準天數","NP10-a","RD8 試作（追蹤設變、尺寸調整）","","5 工作天（1 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：追蹤設變 1 週",""],[56,"RD 站點標準天數","RD 標準天數","NP10-b","RD8 包裝（包裝設計、打樣、測試）","","8 工作天（1.5 週）","","PM 標準天數（2.開發單定義討論_分類說明(BD)_v2.xlsx「202501月」）：包材相關「中」1.5 週",""],[57,"RD 站點標準天數","RD 標準天數","NP11","RD9 技術移轉","技轉會議、說明書／標籤、包材印刷、製規與工時工序發行","10 工作天（2 週）","","預設，使用者同意先用（2026-12-14）：PM 檔案沒有天數，取歷史 P75（中位數 5）",""],[58,"RD 站點標準天數","RD 標準天數","NP12","RD10 試量產","彙總數量、排程、物料準備、說明會、試量產、產品確認、客戶簽樣","20 工作天（4 週）","","預設，使用者同意先用（2026-12-14）：PM 檔案沒有天數、看板沒有日期；專案管理課提供後修正",""],[59,"RD 站點標準天數","RD 標準天數","NP13","PM 確認與結案","","3 工作天","","使用者訂定（2026-12-14）",""],[60,"RD 站點標準天數","RD 標準天數","NP-CYC","案件標準週期","依該案需求項目，把需要的站點標準天數加總；同一站平行作業取最長","依案件計算","","設計建議；前段／後段週期目標暫用歷史中位數 17／29",""],[61,"窗簾營運部","案件時效","T1-1","到期預警：業務任務（任務管理預計時間軸結束日）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 3、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[62,"窗簾營運部","人力負荷","L3-1","每人標準件數：業務","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","5 件","","過去 26 週業務任務每人在手件數 P75（中位數 3，16 人）",""],[63,"窗簾營運部","人力負荷","L3-2","每人標準件數：BDA","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","5 件（暫比照業務）","","名單由使用者提供（待收）；收到前比照業務 5 件（總經理痛點 #4）",""],[64,"窗簾營運部","單位 KPI","K-1","營收預算達成率（月累計）","綠黃紅界線","≥95% 綠、85–95% 黃、<85% 紅","","PRD §6.1①",""],[65,"窗簾營運部","單位 KPI","K-2","毛利率 vs 通路預算","綠黃紅界線","≥ 預算綠、低 0–2pt 黃、低 >2pt 紅","","PRD §6.1①",""],[66,"窗簾營運部","單位 KPI","K-3","退貨折讓率","綠黃紅界線","≤ 預算綠、超 0–2pt 黃、超 >2pt 紅","","PRD §6.1①",""],[67,"窗簾營運部","單位 KPI","K-4","銷售預估準確度","綠黃紅界線","誤差 ≤10% 綠、10–20% 黃、>20% 紅","","PRD §6.1①",""],[68,"窗簾營運部","單位 KPI","K-5","單一客戶營收集中度","綠黃紅界線","≤25% 綠、25–35% 黃、>35% 紅","","PRD §6.1①",""],[69,"窗簾營運部","單位 KPI","K-6","需求退單率（總經理痛點 #1、#7）","綠黃紅界線","≤10% 綠、10–20% 黃、>20% 紅","","設計建議（v0.8）",""],[70,"窗簾營運部","單位 KPI","K-7","需求改善另啟新案比例（痛點 #2）","綠黃紅界線","≤15% 綠、15–25% 黃、>25% 紅","","設計建議（v0.8）",""],[71,"窗簾營運部","單位 KPI","K-8","開發單關鍵欄位完整率（痛點 #10）","綠黃紅界線","≥95% 綠、90–95% 黃、<90% 紅","","設計建議（v0.8）",""],[72,"窗簾營運部","單位 KPI","K-9","開發案轉訂單率（痛點 #3）","綠黃紅界線","不給燈號，只看趨勢","","設計建議（v0.8）",""],[73,"窗簾營運部","強制風險","R2-1","前 5 大客戶砍單或延後","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[74,"窗簾營運部","強制風險","R2-2","交期違約罰款","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[75,"窗簾營運部","強制風險","R2-3","零售商退貨索賠","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[76,"窗簾營運部","決策點","D1-1","報價毛利低於通路門檻","觸發條件與決策層級；門檻以上事前決策","低 ≤3pt 處長（2 天）；低 >3pt 總經理（3 天）","","PRD §6.1",""],[77,"窗簾營運部","決策點","D1-2","接受合約外扣款／折讓","觸發條件與決策層級；門檻以上事前決策","≤ USD 50K 處長；> USD 50K 總經理","","PRD §6.1",""],[78,"窗簾營運部","決策點","D1-3","新客戶／新通路導入、客戶確定不下單","觸發條件與決策層級；門檻以上事前決策","處長；年營收影響 > USD 1M 總經理","","PRD §6.1",""],[79,"窗簾開發部","案件時效","T1-1","到期預警：開發案（開發交期）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 5、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[80,"窗簾開發部","案件時效","T1-2","到期預警：開發測試報告（需求日期）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 2、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[81,"窗簾開發部","人力負荷","L3-1","每人標準件數：開發","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","17 件","","過去 26 週開發案每人在手 P75 16.5（中位數 10，5 人）；含未結案舊案可能偏高，資料清理後重算",""],[82,"窗簾開發部","單位 KPI","K-1","開發案準時率（PM 承諾日）","綠黃紅界線","≥90% 綠、75–90% 黃、<75% 紅","","PRD §6.1②",""],[83,"窗簾開發部","單位 KPI","K-2","打樣一次承認率","綠黃紅界線","≥85% 綠、70–85% 黃、<70% 紅","","PRD §6.1②",""],[84,"窗簾開發部","單位 KPI","K-3","測試一次合格率","綠黃紅界線","≥90% 綠、80–90% 黃、<80% 紅","","PRD §6.1②",""],[85,"窗簾開發部","單位 KPI","K-4","前段開發週期 vs 目標","綠黃紅界線","目標 17 工作天；超 ≤20% 黃、超 >20% 紅","","過去 12 個月中位數",""],[86,"窗簾開發部","單位 KPI","K-5","後段開發週期 vs 目標","綠黃紅界線","目標 29 工作天；超 ≤20% 黃、超 >20% 紅","","過去 12 個月中位數",""],[87,"窗簾開發部","單位 KPI","K-6","量產後設計修正件數（痛點 #11、#12）","綠黃紅界線","≤ 過去 12 個月月平均綠、高於平均黃、連續 2 個月上升且高於平均紅","","設計建議（v0.8）",""],[88,"窗簾開發部","強制風險","R2-1","兒童安全與窗簾繩類法規（無繩化）","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[89,"窗簾開發部","強制風險","R2-2","測試不合格","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[90,"窗簾開發部","強制風險","R2-3","專利侵權","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[91,"窗簾開發部","強制風險","R2-4","客戶承認延誤影響上市檔期","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[92,"窗簾開發部","決策點","D1-1","關卡審查通過／有條件通過／停案","觸發條件與決策層級；門檻以上事前決策","部主管；開發投入 > NT$3M 或戰略客戶：處長","","PRD §6.1",""],[93,"窗簾開發部","決策點","D1-2","量產後設計變更（ECN）","觸發條件與決策層級；門檻以上事前決策","部主管；影響單價 >3% 或交期 >2 週：處長","","PRD §6.1",""],[94,"窗簾開發部","決策點","D1-3","專利迴避／侵權判斷","觸發條件與決策層級；門檻以上事前決策","部主管＋專利管理師；有侵權疑慮：處長＋法務","","PRD §6.1",""],[95,"商業設計部","案件時效","T1-1","到期預警：包裝（包裝交期）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 5、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[96,"商業設計部","案件時效","T1-2","到期預警：設計開發申請（協調需求日期，沒有用需求日期）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 2、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[97,"商業設計部","案件時效","T1-3","到期預警：摔箱測試報告（需求日期）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 2、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[98,"商業設計部","人力負荷","L3-1","每人標準件數：包裝設計","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","12 件","","過去 26 週開發案包裝設計每人在手 P75（中位數 5，9 人）",""],[99,"商業設計部","人力負荷","L3-2","每人標準件數：平面設計","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","工作量合計 1400%（= 14 件標準案件）","","過去 26 週設計申請工作量 % 每人在手合計 P75 13.9 件（中位數 5.2）；以件數計 P75 為 8 件",""],[100,"商業設計部","人力負荷","L3-3","每人標準件數：行銷企劃","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","5 件","","過去 26 週設計申請每人在手 P75（中位數 4，7 人）",""],[101,"商業設計部","單位 KPI","K-1","包裝／圖稿準時交付率","綠黃紅界線","≥95% 綠、85–95% 黃、<85% 紅","","PRD §6.1③",""],[102,"商業設計部","單位 KPI","K-2","圖稿客戶退稿率","綠黃紅界線","≤10% 綠、10–20% 黃、>20% 紅","","PRD §6.1③",""],[103,"商業設計部","單位 KPI","K-3","包裝落下／運輸測試一次通過率","綠黃紅界線","≥90% 綠、80–90% 黃、<80% 紅","","PRD §6.1③",""],[104,"商業設計部","單位 KPI","K-4","運損客訴件數（包裝相關）","綠黃紅界線","高於過去 12 個月月平均黃；連續 2 月上升紅","","monday 客訴看板 2039764141（2026-12 上線；累積 12 個月前燈號灰色，以「包裝」標籤件數近似）",""],[105,"商業設計部","強制風險","R2-1","標示錯誤（警語、條碼、產地、安全標章）一律紅","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[106,"商業設計部","強制風險","R2-2","包裝破損索賠","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[107,"商業設計部","強制風險","R2-3","通路包裝規範變更","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[108,"商業設計部","決策點","D1-1","包裝規格變更（成本 vs 保護）","觸發條件與決策層級；門檻以上事前決策","部主管；包材成本增加 >5% 或影響裝櫃量：處長","","PRD §6.1",""],[109,"商業設計部","決策點","D1-2","印刷品定稿放行","觸發條件與決策層級；門檻以上事前決策","部主管；涉法規標示須雙人覆核","","PRD §6.1",""],[110,"專案管理課","案件時效","T1-1","到期預警：開發案 PM 作業（PM 交期）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 5、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[111,"專案管理課","案件時效","T1-2","到期預警：開發計畫表里程碑（預計時間軸結束日）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 3、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[112,"專案管理課","案件時效","T1-3","到期預警：BOM 任務（預計時間軸結束日）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 3、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[113,"專案管理課","案件時效","T1-4","到期預警：ECR（申請日＋全程目標天數）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","全程目標 13 工作天；黃 3、紅 1","","設計建議（參考過去 12 個月站點中位數）",""],[114,"專案管理課","人力負荷","L3-1","每人標準件數：PM","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","31 件","","過去 26 週開發案 PM 每人在手 P75（中位數 18，5 人）；含未結案舊案可能偏高，資料清理後重算",""],[115,"專案管理課","人力負荷","L3-2","每人標準件數：BOM","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","6 件","","過去 26 週 BOM team 每人在手 P75 6.2（中位數 5，2 人）",""],[116,"專案管理課","單位 KPI","K-1","跨部門專案準時率","綠黃紅界線","≥90% 綠、75–90% 黃、<75% 紅","","比照開發案準時率",""],[117,"專案管理課","單位 KPI","K-2","逾期里程碑數（每月）","綠黃紅界線","0 綠、1–2 黃、≥3 紅","","設計建議",""],[118,"專案管理課","單位 KPI","K-3","ECR 全程週期 vs 目標","綠黃紅界線","目標 13 工作天；超 ≤20% 黃、超 >20% 紅","","過去 12 個月中位數",""],[119,"專案管理課","強制風險","R2-1","關鍵路徑延誤超過 2 週","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[120,"專案管理課","強制風險","R2-2","多案搶同一資源","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[121,"專案管理課","強制風險","R2-3","BOM 錯誤導致錯料","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[122,"專案管理課","決策點","D1-1","專案優先順序與資源調度（DP-DI-01）","觸發條件與決策層級；門檻以上事前決策","處長","","PRD §6.1",""],[123,"專案管理課","決策點","D1-2","方案時程或成本偏離（DP-DI-04，PM 發起；痛點 #8）","觸發條件與決策層級；門檻以上事前決策","偏離 ≤10 工作天、成本 ≤5%、非前 5 大客戶：開發部主管 2 工作天；否則處長 3 工作天","","PRD §6.1",""],[124,"研發文管課","案件時效","T1-1","到期預警：文管工作（工作進度追蹤預計時程結束日）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 3、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[125,"研發文管課","案件時效","T1-2","到期預警：開發案文管作業（研發文管交期）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 3、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[126,"研發文管課","人力負荷","L3-1","每人標準件數：研發文管","同時可承接的在手件數；課標準容量 = 每人標準件數 × 人數","3 件","","過去 26 週工作進度追蹤每人在手 P75（中位數 2，7 人）",""],[127,"研發文管課","單位 KPI","K-1","ECN 發行時效（申請 → ECN）","綠黃紅界線","目標 13 工作天；超 ≤20% 黃、超 >20% 紅","","過去 12 個月中位數",""],[128,"研發文管課","單位 KPI","K-2","資料完整率","綠黃紅界線","≥98% 綠、95–98% 黃、<95% 紅","","設計建議",""],[129,"研發文管課","單位 KPI","K-3","各部資料準時入庫率","綠黃紅界線","≥95% 綠、90–95% 黃、<90% 紅","","設計建議",""],[130,"研發文管課","強制風險","R2-1","錯版／錯料發行","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[131,"研發文管課","強制風險","R2-2","平台資料不可信（資料品質 Q1 紅）","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[132,"研發文管課","決策點","D1-1","資料標準與系統導入範圍","觸發條件與決策層級；門檻以上事前決策","處長","","PRD §6.1",""],[133,"流程管理師","案件時效","T1-1","到期預警：管理審核提案（看板將新增「預計結案日」；新增前以提出日＋20 工作天推算）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","處理期限 20 工作天；黃 5、紅 1","","設計建議（參考過去 12 個月站點中位數）",""],[134,"流程管理師","人力負荷","L3","每人標準件數","同時可承接的在手件數","不設定","","人數少、以專案為主，不算負荷",""],[135,"流程管理師","單位 KPI","K-1","主流程週期（前段／後段）","綠黃紅界線","比照開發週期目標 17／29 工作天","","過去 12 個月中位數",""],[136,"流程管理師","單位 KPI","K-2","交接超時件數占比","綠黃紅界線","≤10% 綠、10–20% 黃、>20% 紅","","設計建議",""],[137,"流程管理師","單位 KPI","K-3","流程變更件數","綠黃紅界線","不給燈號，只看趨勢","","設計建議",""],[138,"流程管理師","強制風險","R2-1","流程斷點、權責不清導致案件無人接手","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[139,"流程管理師","決策點","D1-1","流程標準變更","觸發條件與決策層級；門檻以上事前決策","處長","","PRD §6.1",""],[140,"市場調研與商品行銷","案件時效","T1-1","到期預警：市場報告、上市計畫（v1 資料不足，灰燈）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 3、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[141,"市場調研與商品行銷","人力負荷","L3","每人標準件數","同時可承接的在手件數","不設定","","monday 無資料，待資料來源確定",""],[142,"市場調研與商品行銷","單位 KPI","K-1","市場趨勢報告準時率","綠黃紅界線","≥90% 綠、80–90% 黃、<80% 紅","","設計建議",""],[143,"市場調研與商品行銷","單位 KPI","K-2","商機轉開發案比例","綠黃紅界線","不給燈號，只看趨勢","","設計建議",""],[144,"市場調研與商品行銷","單位 KPI","K-3","新品上市準時率","綠黃紅界線","≥90% 綠、75–90% 黃、<75% 紅","","比照開發案準時率",""],[145,"市場調研與商品行銷","單位 KPI","K-4","OMO／電商流量與轉換","綠黃紅界線","不給燈號，只看趨勢","","設計建議",""],[146,"市場調研與商品行銷","強制風險","R2-1","錯判趨勢、錯過檔期","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[147,"市場調研與商品行銷","強制風險","R2-2","上市延誤","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[148,"市場調研與商品行銷","決策點","D1-1","進入新市場／新品類建議","觸發條件與決策層級；門檻以上事前決策","總經理","","PRD §6.1",""],[149,"市場調研與商品行銷","決策點","D1-2","行銷預算配置","觸發條件與決策層級；門檻以上事前決策","處長","","PRD §6.1",""],[150,"研發中心","案件時效","T1-1","到期預警：研發案里程碑（基層流程待建立）","距期限剩餘工作天 ≤ 黃門檻 → 黃；≤ 紅門檻 → 紅","黃 5、紅 1 工作天","","設計建議（參考過去 12 個月站點中位數）",""],[151,"研發中心","人力負荷","L3","每人標準件數","同時可承接的在手件數","不設定","","v1 資料不足",""],[152,"研發中心","單位 KPI","K-1","前瞻研發案里程碑達成率","綠黃紅界線","≥85% 綠、70–85% 黃、<70% 紅","","PRD §6.1⑤",""],[153,"研發中心","單位 KPI","K-2","研發預算執行率 vs 進度","綠黃紅界線","差距 ≤10% 綠、10–20% 黃、>20% 紅","","PRD §6.1⑤",""],[154,"研發中心","強制風險","R2-1","技術不成熟就導入","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[155,"研發中心","強制風險","R2-2","關鍵材料單一來源","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[156,"研發中心","強制風險","R2-3","研發成果無法轉化為訂單","一發生至少黃、已發生即紅","列入","","PRD §6.1",""],[157,"研發中心","決策點","D1-1","研發案立案／續投／停損","觸發條件與決策層級；門檻以上事前決策","處長；年度投入 > NT$5M 總經理","","PRD §6.1",""],[158,"研發中心","決策點","D1-2","新材料／新機構導入量產","觸發條件與決策層級；門檻以上事前決策","部主管＋開發部；涉安全或法規：處長","","PRD §6.1",""]];
 const ROLE_NAME = {chair: '董事長', gm: '總經理', div: '處長', dept: '部主管（窗簾開發部）', pm: 'PM', admin: '研發文管課'};
-const STF = {u: '', c: '', s: '', q: '', p: '', mine: false};
+const STF = {u: '', c: '', s: '', q: '', p: '', mine: false, v: '', cs: null};
+/* 維護選單的分類檢視：同一套參數與審核流程，只是先篩好類別 */
+const STD_VIEW = {
+  rd:   {t: 'RD 站點標準天數', cs: ['RD 標準天數'], sub: '研發流程 NP01～NP13 各站的標準工作天數，部分站點依需求類型再細分（例：樣品 CF／海外、包材易／中／難）。站點燈號用「平均停留 ÷ 標準天數」判斷：達 80% 黃、超過 100% 紅（T7）。<b>核定後的天數會直接套用到流程串接圖與處級駕駛艙的站點燈號。</b>'},
+  kpi:  {t: '單位 KPI 指標', cs: ['單位 KPI'], sub: '各單位 KPI 的定義、計算週期與綠黃紅門檻，以及全公司共通的最少樣本、趨勢惡化規則。'},
+  case: {t: '案件時效與預警', cs: ['案件時效'], sub: '到期預警、逾期分級、接手時限、停滯、反覆退回、一再延期、站點超時等案件層級的燈號規則。'},
+  dp:   {t: '決策點與層級', cs: ['決策點', '決策'], sub: '各單位的決策點與觸發條件，以及各層級決策時限、事前決策或事後報備、決策包最低資料要求。'},
+  risk: {t: '風險分級', cs: ['風險', '強制風險'], sub: '衝擊 × 可能性分級、自動觸發條件、更新頻率，以及各單位一發生就至少黃燈的強制風險清單。'},
+  rule: {t: '負荷、通知與彙總規則', cs: ['人力負荷', '升級與通知', '彙總', '資料品質', '標準治理'], sub: '人力負荷門檻、通知對象與時機、燈號由下往上彙總的方式、資料品質門檻與標準治理流程。'}
+};
+const stdBase = () => STD_ALL.filter(r => !STF.cs || STF.cs.includes(r[2]));
+/* RD 站點標準天數 → 套用到站點（取目前設定值的第一個數字） */
+function syncStations() {
+  for (const st of STATIONS) { const r = STD_ALL.find(x => x[3] === st.c); if (!r) continue; const n = parseFloat(stdCur(r)); if (!isNaN(n)) st.std = n; }
+}
 const stdPre = r => (r[3].match(/^[A-Z]+/) || [''])[0];
 let STD_EDITS = {};
 try { STD_EDITS = JSON.parse(localStorage.getItem('proto_std_edits') || '{}'); } catch (_) {}
@@ -811,19 +926,23 @@ function stdState(r) {
   if (stdPh2(r)) return ['ph2', '第二階段', 'p2'];
   return ['trial', '試行中', 'pre'];
 }
-const stdCanPropose = r => ROLE === 'admin' || ROLE === 'gm' || ROLE === 'div' || (ROLE === 'dept' && r[1] === '窗簾開發部');
+const stdCanPropose = r => permOn('stdp', ROLE) && (ROLE !== 'dept' || r[1] === '窗簾開發部');
 const esc2 = s => String(s).replace(/'/g, '&#39;');
 
-P.standards = () => {
-  const units = [...new Set(STD_ALL.map(r => r[1]))], cats = [...new Set(STD_ALL.map(r => r[2]))];
+P.standards = (v) => {
+  v = STD_VIEW[v] ? v : '';  // 'all' 或空白 = 全部參數
+  if (STF.v !== v) Object.assign(STF, {u: '', c: '', s: '', q: '', p: '', v});
+  const V = STD_VIEW[v]; STF.cs = V ? V.cs : null;
+  const base = stdBase(), units = [...new Set(base.map(r => r[1]))], cats = [...new Set(base.map(r => r[2]))];
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
-  return `<div class="crumb">管理 › 指標參數設定</div><h2>指標參數設定</h2>
-  <p class="sub">所有判斷標準與指標參數共 ${STD_ALL.length} 項，取自「各單位判斷標準設定表.xlsx」的設定總覽。v1 以建議值試行 1 個月（只顯示燈號、不發通知）；修正流程：提出 → 處長審查 → 總經理核定，核定後生效並保留紀錄。</p>
+  const flow = '修正流程：提出 → 處長審查 → 總經理核定，核定後生效並保留紀錄。';
+  return `<div class="crumb">${ROLE === 'admin' ? '設定維護' : '管理'} › ${V ? V.t : '指標參數設定'}</div><h2>${V ? V.t : '指標參數設定'}${V ? ` <span class="pill">${base.length} 項</span>` : ''}</h2>
+  <p class="sub">${V ? V.sub + ' ' + flow + ` <a href="#/${ROLE === 'admin' ? 'standards/all' : 'standards'}">看全部 ${STD_ALL.length} 項 →</a>` : `所有判斷標準與指標參數共 ${STD_ALL.length} 項，取自「各單位判斷標準設定表.xlsx」的設定總覽。v1 以建議值試行 1 個月（只顯示燈號、不發通知）；${flow}`}</p>
   <div class="grid g6" id="stdCards"></div>
   <div class="card" style="margin-top:14px">
     <div class="stdbar">
-      <select id="fU" aria-label="單位"><option value="">全部單位</option>${opt(units, STF.u)}</select>
-      <select id="fC" aria-label="類別"><option value="">全部類別</option>${opt(cats, STF.c)}</select>
+      <select id="fU" aria-label="單位" ${units.length < 2 ? 'hidden' : ''}><option value="">全部單位</option>${opt(units, STF.u)}</select>
+      <select id="fC" aria-label="類別" ${cats.length < 2 ? 'hidden' : ''}><option value="">全部類別</option>${opt(cats, STF.c)}</select>
       <select id="fS" aria-label="狀態"><option value="">全部狀態</option>${[['trial', '試行中'], ['ph2', '第二階段'], ['review', '待處長審查'], ['approve', '待總經理核定'], ['done', '已核定']].map(([k, v]) => `<option value="${k}" ${STF.s === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <input id="fQ" type="search" placeholder="搜尋代碼、項目、說明、依據" value="${esc(STF.q)}" aria-label="搜尋">
       <span class="sp"></span>
@@ -834,7 +953,7 @@ P.standards = () => {
     <div class="stdwrap"><table class="stdt"><thead><tr><th style="width:62px">代碼</th><th>項目與判斷方式</th><th style="width:170px">建議值</th><th style="width:190px">目前設定</th><th style="width:110px">狀態</th><th style="width:190px">依據</th><th style="width:96px"></th></tr></thead><tbody id="stdBody"></tbody></table></div>
     <div class="note">原型說明：修正紀錄只存在這台電腦的瀏覽器，方便試操作。正式版寫入共用資料庫的 DC-15（參數、版本、狀態、提出人、核准人、生效日）；Excel 設定表只在上線時一次匯入，之後只作為匯出審閱副本、不再回匯（SRS v0.9 FR-84、FR-88）。</div>
   </div>
-  ${stdCodeMap()}`;
+  ${V ? '' : stdCodeMap()}`;
 };
 /* 代碼對照表：只供查詢，預設收合 */
 const CODEMAP = [
@@ -862,19 +981,19 @@ function stdCodeMap() {
 }
 function stdRows() {
   const q = STF.q.trim().toLowerCase();
-  return STD_ALL.filter(r => (!STF.p || stdPre(r) === STF.p) && (!STF.u || r[1] === STF.u) && (!STF.c || r[2] === STF.c) && (!STF.s || stdState(r)[0] === STF.s) &&
+  return stdBase().filter(r => (!STF.p || stdPre(r) === STF.p) && (!STF.u || r[1] === STF.u) && (!STF.c || r[2] === STF.c) && (!STF.s || stdState(r)[0] === STF.s) &&
     (!q || [r[3], r[4], r[5], r[6], r[8], stdCur(r)].join(' ').toLowerCase().includes(q)));
 }
 function stdRender() {
-  const all = STD_ALL.map(stdState), cnt = k => all.filter(s => s[0] === k).length;
+  const base = stdBase(), all = base.map(stdState), cnt = k => all.filter(s => s[0] === k).length;
   const pend = ROLE === 'div' ? cnt('review') : ROLE === 'gm' ? cnt('approve') : cnt('review') + cnt('approve');
   $('#stdCards').innerHTML = [
-    ['全部參數', STD_ALL.length, `${new Set(STD_ALL.map(r => r[1])).size} 個範圍・${new Set(STD_ALL.map(r => r[2])).size} 類`, ''],
+    [STF.cs ? '本頁參數' : '全部參數', base.length, `${new Set(base.map(r => r[1])).size} 個範圍・${new Set(base.map(r => r[2])).size} 類`, ''],
     ['試行中', cnt('trial'), '採用建議值', 'trial'], ['第二階段', cnt('ph2'), '需讀 monday 變更紀錄', 'ph2'],
     ['待處長審查', cnt('review'), '修正提案', 'review'], ['待總經理核定', cnt('approve'), '處長已審查', 'approve'], ['已核定修正', cnt('done'), '取代建議值', 'done']
   ].map(c => `<div class="card kpi ${c[3] ? 'click' : ''} ${STF.s === c[3] && c[3] ? 'selc' : ''}" ${c[3] ? `onclick="STF.s=STF.s==='${c[3]}'?'':'${c[3]}';$('#fS').value=STF.s;stdRender()"` : ''}><div class="lab">${c[0]}</div><div class="val num">${c[1]}</div><div class="small muted">${c[2]}</div></div>`).join('');
   const rows = stdRows();
-  $('#stdInfo').innerHTML = `顯示 ${rows.length}／${STD_ALL.length} 項${pend ? `・<b style="color:#7a5a00">需要你處理 ${pend} 件</b>` : ''}${ROLE === 'dept' ? '・部主管只能對窗簾開發部的項目提出修正' : ''}${STF.p ? `・只看代碼 <b>${STF.p}</b> 開頭 <a href="#" onclick="STF.p='';stdRender();return false">清除</a>` : ''}`;
+  $('#stdInfo').innerHTML = `顯示 ${rows.length}／${base.length} 項${pend ? `・<b style="color:#7a5a00">需要你處理 ${pend} 件</b>` : ''}${ROLE === 'dept' ? '・部主管只能對窗簾開發部的項目提出修正' : ''}${STF.p ? `・只看代碼 <b>${STF.p}</b> 開頭 <a href="#" onclick="STF.p='';stdRender();return false">清除</a>` : ''}`;
   let h = '', last = '';
   for (const r of rows) {
     if (r[1] !== last) { last = r[1]; h += `<tr class="grp"><td colspan="7">${r[1]}<span class="muted small" style="font-weight:400">（${rows.filter(x => x[1] === r[1]).length} 項）</span></td></tr>`; }
@@ -941,6 +1060,139 @@ function stdExport() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function stdReset() { if (!confirm('清除這台電腦上的原型修正紀錄？')) return; STD_EDITS = {}; stdSave(); stdRender(); }
+
+/* =====================================================================
+   人員與權限（原型：存在這台電腦的瀏覽器；正式版人員與單位由 AD 同步）
+   ===================================================================== */
+const USERS0 = [
+  {ac: 'demo01', n: '示範帳號 01', unit: '集團', title: '董事長', role: 'chair', extra: '', exp: '', st: '啟用', last: '12-14'},
+  {ac: 'demo02', n: '示範帳號 02', unit: '總經理室', title: '總經理', role: 'gm', extra: '', exp: '', st: '啟用', last: '12-16'},
+  {ac: 'demo03', n: '示範帳號 03', unit: '商品營運處', title: '處長', role: 'div', extra: '', exp: '', st: '啟用', last: '12-16'},
+  {ac: 'demo04', n: '示範帳號 04', unit: '窗簾營運部', title: '部主管', role: 'dept', extra: '', exp: '', st: '啟用', last: '12-15'},
+  {ac: 'demo05', n: '示範帳號 05', unit: '窗簾開發部', title: '部主管', role: 'dept', extra: '', exp: '', st: '啟用', last: '12-16'},
+  {ac: 'demo06', n: '示範帳號 06', unit: '商業設計部', title: '部主管', role: 'dept', extra: '', exp: '', st: '啟用', last: '12-12'},
+  {ac: 'demo07', n: '示範帳號 07', unit: '專案管理課', title: 'PM', role: 'pm', extra: '', exp: '', st: '啟用', last: '12-16'},
+  {ac: 'demo08', n: '示範帳號 08', unit: '專案管理課', title: 'PM', role: 'pm', extra: '代理窗簾開發部部主管', exp: '2026-12-31', st: '啟用', last: '12-16'},
+  {ac: 'demo09', n: '示範帳號 09', unit: '研發文管課', title: '承辦', role: 'admin', extra: '', exp: '', st: '啟用', last: '12-16'},
+  {ac: 'demo10', n: '示範帳號 10', unit: '總經理室', title: '特助', role: 'viewer', extra: '策略執行、經營痛點', exp: '', st: '啟用', last: '12-10'},
+  {ac: 'demo11', n: '示範帳號 11', unit: '窗簾開發部', title: '課長（已調職）', role: 'dept', extra: '', exp: '', st: '停用', last: '11-28'}
+];
+const U_UNITS = ['集團', '總經理室', '商品營運處', '窗簾營運部', '窗簾開發部', '商業設計部', '研發中心', '專案管理課', 'BOM 組', '研發文管課', '流程管理師', '市場調研與商品行銷', '家紡營運部'];
+const roleNm = r => (PERM_ROLES.find(x => x[0] === r) || [, r])[1];
+const ulsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (_) { return d; } };
+let USERS = ulsGet('proto_users', USERS0.map(u => ({...u})));
+let ULOG = ulsGet('proto_ulog', []);
+const UF = {tab: 'acc', q: '', r: '', st: ''};
+const uSave = () => { try { localStorage.setItem('proto_users', JSON.stringify(USERS)); localStorage.setItem('proto_ulog', JSON.stringify(ULOG)); localStorage.setItem('proto_perm', JSON.stringify(PERM_EDIT)); } catch (_) {} };
+const uLog = t => ULOG.unshift(`2026-12-16 ${ROLE_NAME[ROLE]}：${t}`);
+const uCan = () => permOn('users', ROLE);
+
+P.users = () => {
+  const on = USERS.filter(u => u.st === '啟用').length, ext = USERS.filter(u => u.st === '啟用' && (u.extra || u.exp)).length;
+  return `<div class="crumb">設定維護 › 人員與權限</div><h2>人員與權限</h2>
+  <p class="sub">正式版以公司 AD／SSO 登入，人員、單位、職稱每日從 AD 同步；平台只維護<b>角色、資料範圍與代理</b>。權限檢查在伺服器端執行（SRS FR-01～05）。${uCan() ? '' : ' <b>你目前的身分只能檢視。</b>'}</p>
+  <div class="grid g4">
+    <div class="card kpi"><div class="lab">帳號</div><div class="val num">${USERS.length}</div><div class="small muted">啟用 ${on}・停用 ${USERS.length - on}</div></div>
+    <div class="card kpi"><div class="lab">角色</div><div class="val num">${PERM_ROLES.length}</div><div class="small muted">對應 SRS FR-02</div></div>
+    <div class="card kpi"><div class="lab">代理或額外範圍</div><div class="val num">${ext}</div><div class="small muted">到期自動收回</div></div>
+    <div class="card kpi"><div class="lab">變更紀錄</div><div class="val num">${ULOG.length}</div><div class="small muted">這台電腦上的原型操作</div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="tabs">${[['acc', '帳號'], ['mx', '角色權限'], ['log', '變更紀錄']].map(([k, n]) => `<button class="${UF.tab === k ? 'on' : ''}" onclick="UF.tab='${k}';route()">${n}</button>`).join('')}</div>
+    ${UF.tab === 'acc' ? uAccHtml() : UF.tab === 'mx' ? uMxHtml() : uLogHtml()}
+  </div>`;
+};
+function uRows() {
+  const q = UF.q.trim().toLowerCase();
+  return USERS.filter(u => (!UF.r || u.role === UF.r) && (!UF.st || u.st === UF.st) && (!q || [u.ac, u.n, u.unit, u.title, u.extra].join(' ').toLowerCase().includes(q)));
+}
+function uAccHtml() {
+  const rows = uRows();
+  return `<div class="stdbar">
+      <select onchange="UF.r=this.value;route()" aria-label="角色"><option value="">全部角色</option>${PERM_ROLES.map(([k, n]) => `<option value="${k}" ${UF.r === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select onchange="UF.st=this.value;route()" aria-label="狀態"><option value="">全部狀態</option>${['啟用', '停用'].map(x => `<option ${UF.st === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <input type="search" placeholder="搜尋帳號、姓名、單位" value="${esc(UF.q)}" onchange="UF.q=this.value;route()" aria-label="搜尋">
+      <span class="sp"></span>
+      ${uCan() ? '<button class="btn sm pri" onclick="uEdit(-1)">新增帳號</button>' : ''}
+      <button class="btn sm" onclick="uExport()">匯出 CSV</button>
+      ${uCan() ? '<button class="btn sm" onclick="uReset()" title="清除這台電腦上的原型修改">重設示範資料</button>' : ''}
+    </div>
+    <div class="small muted" style="margin:8px 0 4px">顯示 ${rows.length}／${USERS.length} 個帳號・姓名為示範帳號，非真實人員</div>
+    <div class="stdwrap"><table class="stdt"><thead><tr><th>帳號</th><th>單位／職稱</th><th>角色</th><th>可看範圍</th><th>代理或額外範圍</th><th>狀態</th><th>最後登入</th><th></th></tr></thead><tbody>
+    ${rows.map(u => { const i = USERS.indexOf(u), sc = PERM_DEF[0][2][u.role] || '';
+      return `<tr class="${u.st === '停用' ? 'muted' : ''}"><td><b>${esc(u.n)}</b><div class="small muted">${esc(u.ac)}</div></td><td>${esc(u.unit)}<div class="small muted">${esc(u.title)}</div></td>
+      <td><span class="pill">${roleNm(u.role)}</span></td><td class="small">${sc}</td>
+      <td class="small">${u.extra ? esc(u.extra) : '—'}${u.exp ? `<div class="muted">到期 ${esc(u.exp)}</div>` : ''}</td>
+      <td>${u.st === '啟用' ? light('g', '啟用') : light('n', '停用')}</td><td class="small num">${esc(u.last)}</td>
+      <td class="acts2">${uCan() ? `<button class="btn sm" onclick="uEdit(${i})">編輯</button><button class="btn sm ghost" onclick="uToggle(${i})">${u.st === '啟用' ? '停用' : '啟用'}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">沒有符合條件的帳號</td></tr>'}
+    </tbody></table></div>
+    <div class="note">原型說明：修改只存在這台電腦的瀏覽器。正式版：人員離職或調單位時由 AD 同步自動停用或改單位；代理到期自動收回額外範圍；所有權限變更保留紀錄。</div>`;
+}
+function uMxHtml() {
+  const cell = (k, r, v) => {
+    if (typeof v === 'string') return `<td class="small">${v}</td>`;
+    const y = permOn(k, r), chg = PERM_EDIT[k + '.' + r] != null;
+    const t = y ? '<b style="color:#006c10">✓ 可以</b>' : '<span class="muted">— 不可</span>';
+    return `<td class="${chg ? 'chg' : ''}">${uCan() && !(k === 'users' && r === 'admin') ? `<button class="btn sm ghost" onclick="uPerm('${k}','${r}')" title="點一下切換">${t}</button>` : t}</td>`;
+  };
+  return `<p class="small muted" style="margin:0 0 8px">打勾的項目可以點一下切換。<b>「看財務數字」與「提出判斷標準修正」已接到原型</b>：改完後在右上角切換身分，就能看到效果。</p>
+    <div class="stdwrap"><table class="stdt"><thead><tr><th style="width:190px">權限</th>${PERM_ROLES.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>
+    ${PERM_DEF.map(([k, n, v]) => `<tr><td><b>${n}</b></td>${PERM_ROLES.map(([r]) => cell(k, r, v[r])).join('')}</tr>`).join('')}
+    </tbody></table></div>
+    <div class="note">規格見 PRD §6.13、SRS FR-06～FR-09。待確認：權限變更是否需要總經理核定（PRD Q25，目前原型由研發文管課直接修改並留紀錄）；角色是否依 AD 群組自動帶入（PRD Q26）。</div>`;
+}
+function uLogHtml() {
+  return ULOG.length ? `<ul class="hist">${ULOG.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">還沒有變更紀錄。</p>';
+}
+function uPerm(k, r) {
+  const def = !!PERM_DEF.find(x => x[0] === k)[2][r], now = permOn(k, r), nm = PERM_DEF.find(x => x[0] === k)[1];
+  if (!confirm(`把「${roleNm(r)}」的「${nm}」改成「${now ? '不可' : '可以'}」？`)) return;
+  if (!now === def) delete PERM_EDIT[k + '.' + r]; else PERM_EDIT[k + '.' + r] = now ? 0 : 1;
+  uLog(`${roleNm(r)}「${nm}」改為${now ? '不可' : '可以'}`); uSave(); route();
+}
+function uEdit(i) {
+  const u = i >= 0 ? USERS[i] : {ac: '', n: '', unit: '窗簾開發部', title: '', role: 'viewer', extra: '', exp: '', st: '啟用', last: '—'};
+  const sel = (arr, v) => arr.map(x => Array.isArray(x) ? `<option value="${x[0]}" ${x[0] === v ? 'selected' : ''}>${x[1]}</option>` : `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
+  openModal(`<h2>${i >= 0 ? '編輯帳號' : '新增帳號'}</h2><p class="sub">正式版的帳號、姓名、單位、職稱由 AD 帶入；這裡只示範角色、範圍與代理的設定。</p>
+    <div class="form">
+      <label>AD 帳號</label><input id="ua" value="${esc2(u.ac)}" ${i >= 0 ? 'readonly' : ''}>
+      <label>姓名</label><input id="un" value="${esc2(u.n)}">
+      <label>單位</label><select id="uu">${sel(U_UNITS, u.unit)}</select>
+      <label>職稱</label><input id="ut" value="${esc2(u.title)}">
+      <label>角色</label><select id="ur">${sel(PERM_ROLES, u.role)}</select>
+      <label>代理或額外可看範圍（選填）</label><input id="ux" value="${esc2(u.extra)}" placeholder="例：代理窗簾開發部部主管">
+      <label>到期日（代理才需要，到期自動收回）</label><input id="ue" type="date" value="${esc2(u.exp)}">
+    </div>
+    <div style="margin-top:14px;text-align:right"><button class="btn" onclick="closeAll()">取消</button> <button class="btn pri" onclick="uSubmit(${i})">儲存</button></div>`);
+}
+function uSubmit(i) {
+  const v = id => $(id).value.trim(), nu = {ac: v('#ua'), n: v('#un'), unit: $('#uu').value, title: v('#ut'), role: $('#ur').value, extra: v('#ux'), exp: $('#ue').value};
+  if (!nu.ac || !nu.n) { $(nu.ac ? '#un' : '#ua').style.borderColor = 'var(--crit)'; return; }
+  if (i < 0 && USERS.some(u => u.ac === nu.ac)) { alert('這個 AD 帳號已經存在'); return; }
+  if (i >= 0) { const o = USERS[i], ch = ['unit', 'title', 'role', 'extra', 'exp', 'n'].filter(k => o[k] !== nu[k]);
+    if (ch.length) uLog(`編輯 ${o.ac}：${ch.map(k => k === 'role' ? `角色 ${roleNm(o.role)} → ${roleNm(nu.role)}` : `${{unit: '單位', title: '職稱', extra: '額外範圍', exp: '到期日', n: '姓名'}[k]}改為「${nu[k] || '（空白）'}」`).join('、')}`);
+    Object.assign(o, nu); }
+  else { USERS.push({...nu, st: '啟用', last: '—'}); uLog(`新增 ${nu.ac}（${nu.unit}，${roleNm(nu.role)}）`); }
+  uSave(); closeAll(); route();
+}
+function uToggle(i) {
+  const u = USERS[i], to = u.st === '啟用' ? '停用' : '啟用';
+  if (!confirm(`${to} ${u.n}（${u.ac}）？`)) return;
+  u.st = to; uLog(`${to} ${u.ac}`); uSave(); route();
+}
+function uExport() {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [['AD 帳號', '姓名', '單位', '職稱', '角色', '可看範圍', '代理或額外範圍', '到期日', '狀態'].map(q).join(',')]
+    .concat(uRows().map(u => [u.ac, u.n, u.unit, u.title, roleNm(u.role), PERM_DEF[0][2][u.role], u.extra, u.exp, u.st].map(q).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv'}));
+  a.download = '人員與權限_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function uReset() {
+  if (!confirm('清除這台電腦上的人員與權限修改，回到示範資料？')) return;
+  USERS = USERS0.map(u => ({...u})); ULOG = []; PERM_EDIT = {}; uSave(); route();
+}
 
 P.health = () => `<div class="crumb">管理 › 資料健康</div><h2>資料健康</h2><p class="sub">超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率 > 5% 黃、> 10% 紅。</p>
   <div class="card"><table><tr><th>資料來源</th><th>頻率</th><th>最後更新</th><th>狀態</th><th>說明</th></tr>
@@ -1140,7 +1392,7 @@ const M3 = (() => {
     {id:'mk', n:'行銷企劃課', d:'bd', ppl:4, load:70, inn:'14', red:0, yel:0},
     {id:'pm', n:'專案管理課', d:'di', ppl:5, load:94, inn:'146', red:0, yel:3},
     {id:'bom', n:'BOM 組', d:'di', ppl:4, load:112, inn:'27', red:1, yel:2},
-    {id:'dcc', n:'研發文管課', d:'di', ppl:7, load:81, inn:'17', red:0, yel:1},
+    {id:'dcc', n:'研發文管課', d:'di', ppl:7, load:81, inn:'17', red:0, yel:1, app:'dcc'},
     {id:'pmr', n:'流程管理師', d:'di', ppl:1, load:null, inn:'—', red:0, yel:0, note:'1 人，不計課負荷'},
     {id:'me', n:'機構研發課', d:'rdc', ppl:3, load:null, inn:'—', nodata:true, note:'monday 沒有工作區，v1 資料不足'},
     {id:'mat', n:'材料研發課', d:'rdc', ppl:3, load:null, inn:'—', nodata:true, note:'工作進度表 0 筆，v1 資料不足'}
@@ -1216,7 +1468,7 @@ const M3 = (() => {
         box(lx, lz, 2.8, 2.8, .16, '#4a4a4a', {y: 8.5, noShadow: true, alpha: .5});
       }
       const badge = (u.red ? `<span class="bdg">紅 ${u.red}</span>` : '') + (u.yel ? `<span class="bdg y nm">黃 ${u.yel}</span>` : '');
-      lab(u.cx, 6, u.cz, `${light(l, '')}<b>${u.n}</b>${badge}`, 'sg', 'base', key, {c: SC[l]});
+      lab(u.cx, 6, u.cz, `${light(l, '')}<b>${u.n}</b>${badge}${u.app && UNIT_APPS[u.app] ? '<span class="bdg app" title="可進入部門管理狀態">↗</span>' : ''}`, 'sg', 'base', key, {c: SC[l]});
       lab(u.cx, .8, u.cz + u.pd / 2 - 1.5, `負荷 ${u.load == null ? '—' : u.load + '%'}・在手 ${u.inn}`, 'dt', 'data', key);
     });
 
@@ -1439,7 +1691,7 @@ const M3 = (() => {
         ${ss.length ? '<div class="sec">負責站點</div>' + ss.map(s => li(sr(s), `${s.c} ${s.n}`, `在站 ${s.inn}・${s.avg ?? '—'}／${s.std} 天`, `M3.open('st:${s.c}')`)).join('') : ''}
         ${rs.length ? '<div class="sec">風險</div>' + rs.map(r => li(r.l, r.t, r.id, `riskDrawer('${r.id}')`)).join('') : ''}
         ${ds.length ? '<div class="sec">決策</div>' + ds.map(d => li(d.l, d.t, d.st, `go('decision/${d.id}')`)).join('') : ''}
-        <div class="acts"><button class="btn pri" onclick="go('dept/${u.d}')">進入${DNAME[u.d]}頁</button><button class="btn" onclick="go('capacity')">人力負荷</button></div>`);
+        <div class="acts">${u.app && UNIT_APPS[u.app] ? `<button class="btn pri" onclick="go('unit/${u.app}')">↗ 部門管理狀態</button><button class="btn" onclick="go('dept/${u.d}')">進入${DNAME[u.d]}頁</button>` : `<button class="btn pri" onclick="go('dept/${u.d}')">進入${DNAME[u.d]}頁</button>`}<button class="btn" onclick="go('capacity')">人力負荷</button></div>`);
     }
     if (t === 'st') {
       const s = stn(id), l = sr(s), cs = CASES.filter(c => c.st.startsWith(id)), own = ARCS.filter(a => a[1] === id && a[0].startsWith('u:')).map(a => unit(a[0].slice(2)).n);
@@ -1556,6 +1808,17 @@ const M3 = (() => {
   return {start, stop, open, act, closeSheet, sr, SC, SHORT};
 })();
 
+/* 各單位自己的管理頁（AI agent 服務）：單位 app 代碼 → 網址。之後其他課有管理頁，加在這裡並在 UN 的單位資料填 app。 */
+const UNIT_APPS = {
+  dcc: {n: '研發文管課', t: '主管工作進度追蹤（AI 團隊時效儀表板）', url: 'https://hcma204-lab.github.io/RDDCC-Leader-View-app/', d: 'di'}
+};
+P.unit = (id) => {
+  const a = UNIT_APPS[id];
+  if (!a) return `<div class="crumb">營運地圖</div><h2>找不到這個單位的管理頁</h2><div class="acts"><button class="btn pri" onclick="go('map')">回 3D 營運地圖</button></div>`;
+  return `<div class="unit-app"><div class="ua-bar"><div><div class="crumb"><a href="#/map">3D 營運地圖</a> › 直屬單位 › ${a.n}</div><h2 style="margin:0">${a.n}・管理狀態</h2><div class="small muted">${a.t}・第一次開啟需在下方頁面輸入 monday token（存在本機瀏覽器）</div></div>
+    <div class="acts" style="margin:0"><button class="btn" onclick="go('map')">← 回 3D 營運地圖</button><button class="btn" onclick="go('dept/${a.d}')">直屬單位頁</button><a class="btn pri" href="${a.url}" target="_blank" rel="noopener">另開視窗 ↗</a></div></div>
+    <iframe class="ua-frame" src="${a.url}" title="${a.n} 管理狀態" loading="lazy" referrerpolicy="no-referrer"></iframe></div>`;
+};
 P.map = () => {
   const red = STATIONS.filter(s => M3.sr(s) === 'r').length, pend = DECISIONS.filter(d => !d.st.startsWith('已')).length;
   const chips = STATIONS.map((s, i) => `${i === 8 ? '<span class="sep"></span>' : ''}<button data-st="${s.c}" style="--c:${M3.SC[M3.sr(s)]}" data-tip="${s.c} ${s.n}<br>在站 ${s.inn}・停留 ${s.avg ?? '—'}／${s.std} 天"><b>${M3.SHORT[i]}</b><small>${s.inn} 件</small></button>`).join('');
@@ -1593,9 +1856,10 @@ const PAGE_HELP = {
   pm: '我的開發案：PM 自己負責的案件與待辦提示；方案時程或成本偏離時，可以在這裡發起 DP-DI-04 偏離決策。',
   risks: '風險：紅燈風險每週、黃燈每 2 週要更新，沒更新會標「未追蹤」。可看衝擊、可能性、來源、負責人與對策。',
   strategy: '策略執行：依營運方針主軸列出重點項目與里程碑；里程碑逾期超過 14 天為紅，超過 1 個月沒更新為灰。目前是預填範例。',
-  leading: '領先指標：詢價、報價、接單的 12 個月漏斗與趨勢。v1 只看趨勢與去年同期，不給燈號。',
+  leading: '領先指標：詢價、報價、接單的 12 個月漏斗與趨勢。v1 只看趨勢與去年同期，不給燈號。怎麼看：①方向：詢價、報價連續上升，未來營收可能跟上，連續下滑是提早警訊；②轉換率（接單÷報價）：件數變多但轉換率下降，代表成交變差，要追問價格、交期或產品競爭力；③和營收對照：方向相反時兩者並列，由業務或財務說明原因。門檻待資料累積 6 個月後由總經理訂（待確認）。',
   capacity: '人力負荷：課負荷 = 在手案件加權數 ÷（每人標準件數 × 人數）。超過 100% 紅、85～100% 黃；連續 4 週紅會提示資源調度決策 DP-DI-01。',
   standards: '指標參數設定：全部 158 項判斷標準。可篩選、搜尋、看依據；要改數值按「修正」，流程是提出 → 處長審查 → 總經理核定。最下方有代碼對照表。',
+  users: '人員與權限：帳號頁維護每個人的角色、可看範圍與代理（正式版人員與單位由 AD 同步）；角色權限頁是各角色能看什麼、能做什麼的對照表，勾選項可以直接切換；所有修改留紀錄。',
   health: '資料健康：每個資料來源的最後更新時間與狀態。超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率超過 5% 黃、超過 10% 紅。資料不準時，相關燈號會變灰。',
   map: '3D 營運地圖：把商品營運處畫成一座園區，各課是建築，研發流程是輸送帶。左鍵拖曳平移、右鍵或 Shift 拖曳旋轉、滾輪縮放；點建築或站點看明細。右側按鈕跳到各區，「集團全景」可看其他單位（第二階段）。'
 };
@@ -1603,10 +1867,10 @@ const GEN_HELP = ['燈號一律同時有形狀與文字：● 正常、▲ 注�
   '財務數字只有董事長、總經理、處長看得到。', '原型資料都是示意，不是真實營運數字。', '右下角的 Micai 可以導覽、產生晨報、回答問題、草擬決策建議與催辦訊息。'];
 const TOUR = {chair: ['home', 'decisions', 'org', 'strategy', 'pain', 'map'], gm: ['home', 'decisions', 'org', 'division', 'flow', 'capacity', 'map', 'standards'],
   div: ['division', 'decisions', 'flow', 'capacity', 'dept/dev', 'org', 'map'], dept: ['dept/dev', 'decisions', 'risks', 'capacity', 'flow'], pm: ['pm', 'decisions'],
-  admin: ['standards', 'health', 'home', 'org', 'map']};
+  admin: ['users', 'standards/rd', 'standards/kpi', 'health', 'home', 'org', 'map']};
 const WANT = [['今天要我決定什麼？', 'decisions'], ['哪裡出問題了？', 'home'], ['哪裡出問題了？', 'division'], ['開發案卡在哪一站？', 'flow'], ['哪個課人力過載？', 'capacity'],
-  ['有哪些風險？', 'risks'], ['各單位怎麼串在一起？', 'org'], ['判斷標準怎麼訂的？', 'standards'], ['資料有沒有準時進來？', 'health'], ['我的案件狀況？', 'pm'], ['用 3D 看全貌', 'map']];
-const navItems = () => NAV[ROLE].flatMap(([, items]) => items);
+  ['有哪些風險？', 'risks'], ['各單位怎麼串在一起？', 'org'], ['判斷標準怎麼訂的？', 'standards'], ['誰能看到什麼？', 'users'], ['RD 各站標準幾天？', 'standards/rd'], ['KPI 門檻在哪裡改？', 'standards/kpi'], ['資料有沒有準時進來？', 'health'], ['我的案件狀況？', 'pm'], ['用 3D 看全貌', 'map']];
+const navItems = () => NAV[ROLE].flatMap(([, items]) => items.flatMap(it => it[2] ? it[2].map(x => [x, TN[x]]) : [it]));
 const navHas = r => navItems().some(([x]) => x === r);
 const navName = r => (navItems().find(([x]) => x === r) || [, r])[1];
 const curPg = () => (CUR || location.hash.replace(/^#\//, '') || HOME[ROLE]).split('/')[0];
@@ -1616,7 +1880,7 @@ function aiCtx() {
   const noFin = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => !/毛利|營收|USD|NT\$|成本|預算/.test(k + v)));
   const finDec = d => Object.entries(d.facts).some(([k, v]) => /毛利|營收|USD|NT\$|預算/.test(k + v));
   const c = {說明: '原型範例數據，非真實營運數字；已移除人員姓名', 檢視身分: ROLE_NAME[ROLE], 財務數字: fin ? '此身分可看' : '此身分不可看，已從資料移除'};
-  c.平台使用說明 = {你的選單: NAV[ROLE].map(([g, items]) => `${g}：${items.map(i => i[1]).join('、')}`),
+  c.平台使用說明 = {你的選單: NAV[ROLE].map(([g, items]) => `${g}：${items.map(i => i[2] ? `${i[1]}（分頁：${i[2].map(x => TN[x]).join('、')}）` : i[1]).join('、')}`),
     頁面說明: [...new Set(navItems().map(([r]) => r.split('/')[0]))].map(k => `${navName(k) || k}｜${PAGE_HELP[k] || ''}`), 通用: GEN_HELP};
   c.開發案 = CASES.map(x => ({編號: x.id, 名稱: x.nm, 客戶: x.cust, 站點: x.st, 單位: x.unit, 交期: x.due, 燈號: L(x.l), 原因: x.why, 停留天數: x.days, 標準天數: x.std}));
   c.決策 = DECISIONS.filter(d => fin || !finDec(d)).map(d => ({編號: d.id, 決策點: d.dp, 事項: d.t, 裁示層級: d.lv, 時限工作天: d.sla, 剩餘工作天: d.left, 狀態: d.st, 燈號: L(d.l), 事實: fin ? d.facts : noFin(d.facts), 選項: d.opts, 建議: d.rec, 升級紀錄: d.esc}));
@@ -1773,7 +2037,7 @@ function tourShow() {
   document.querySelectorAll('.tour-hl').forEach(e => e.classList.remove('tour-hl'));
   const s = TOUR_S[TOUR_I]; if (!s) return tourEnd();
   if (s.r && CUR !== s.r) go(s.r);
-  const el = s.el ? $(s.el) : $(`#nav a[href="#/${s.r}"]`);
+  const el = s.el ? $(s.el) : ($(`.subnav button[data-r="${s.r}"]`) || $(`#nav a[href="#/${s.r}"]`) || $('#nav a.on'));
   if (el) { el.classList.add('tour-hl'); el.scrollIntoView({block: 'nearest'}); }
   const c = $('#tour'), img = (window.MICAI || {})[TOUR_I === 0 ? 'wave' : TOUR_I === TOUR_S.length - 1 ? 'thumbsup' : 'idle'];
   c.innerHTML = `<img src="${img || ''}" alt=""><div><div class="tour-t">${s.t}</div><div class="tour-b"><span class="muted small">${TOUR_I + 1} / ${TOUR_S.length}</span><span class="sp"></span>
@@ -1813,6 +2077,13 @@ function micaiRoute() { // 換頁時呼叫
 /* =====================================================================
    路由
    ===================================================================== */
+/* 入口內的分頁列：一般頁放在標題上方；3D 地圖放在畫面左上 */
+function subNav(r, full) {
+  const it = navOf(r); if (!it || !it[2]) return;
+  const t = `<div class="tabs subnav${full ? ' hud' : ''}" role="tablist" aria-label="${it[1]}">${it[2].map(x => `<button role="tab" data-r="${x}" class="${x === r ? 'on' : ''}" aria-selected="${x === r}" onclick="go('${x}')">${TN[x]}</button>`).join('')}</div>`;
+  if (full) { const m = $('#m3'); if (m) { m.insertAdjacentHTML('beforeend', t); m.classList.add('has-sub'); } }
+  else $('#main').insertAdjacentHTML('afterbegin', t);
+}
 let CUR = null;
 function go(r) { CUR = r; try { history.pushState({r}, '', '#/' + r); } catch (e) {} route(); }
 addEventListener('popstate', e => { CUR = (e.state && e.state.r) || null; route(); });
@@ -1821,10 +2092,12 @@ function route() {
   const h = CUR || location.hash.replace(/^#\//, '') || HOME[ROLE];
   const [pg, arg] = h.split('/');
   const fn = P[pg] || P[HOME[ROLE]];
+  syncStations();
   M3.stop();
-  renderNav(arg ? pg + '/' + arg : pg);
+  renderNav(pg === 'unit' ? 'map' : arg ? pg + '/' + arg : pg);  // 單位管理頁歸在營運地圖下
   $('#main').classList.toggle('full', fn === P.map);
   $('#main').innerHTML = fn(arg);
+  subNav(arg ? pg + '/' + arg : pg, fn === P.map);
   closeAll(); hideTip(); bindCharts(); window.scrollTo(0, 0);
   if (fn === P.map) M3.start(arg);
   if (fn === P.org) orgInit(arg);
