@@ -440,6 +440,9 @@ const CASES = [
   {id:'示-D2610-027', nm:'蜂巢簾 上下開 大尺寸', cust:'客戶 B', st:'NP10 RD8 試作', unit:'窗簾開發部', pm:'PM 王', due:'2026-12-17', l:'y', why:['剩 3 工作天','需求項目變更 2 次（第二階段才判斷）'], days:17, std:20},
   {id:'示-D2609-012', nm:'立式百葉 PVC 新料', cust:'客戶 C', st:'NP11 RD9 技術移轉', unit:'專案管理課', pm:'PM 陳', due:'2026-12-30', l:'g', why:[], days:4, std:10}
 ];
+/* 真實資料：本機平台的 monday 同步器（sync.py → data/shared.db）。有資料時以真實值取代研發前段站點 NP01～NP08 與開發案清單 */
+const LIVE = {on: false, at: '', n: 0, stale: 0, lights: null, state: null};
+const CASES_DEMO = CASES.map(c => ({...c}));  // PM 頁（需登入身分才能對應真實 PM）仍用示意案件
 const DECISIONS = [
   {id:'DR-1214-01', dp:'DP-DI-04', t:'方案時程偏離：示-D2610-018 無繩捲簾 兒童安全版', by:'PM 林', at:'2026-12-10', lv:'處長', sla:3, left:-1, st:'逾時，已升級', l:'r',
    facts:{承諾日:'2026-11-25', 預估完成日:'2026-12-14', 偏離:'13 工作天', 成本差距:'目標成本欄位未建立（資料未接入）', 客戶:'客戶 B（前 5 大）'},
@@ -516,6 +519,7 @@ const HEALTH = [
   {n:'任務管理（業務一／二／三課）', id:'看板 5032485727／5032500175／5032500396', bid:[5032485727,5032500175,5032500396], src:'monday', f:'每日', at:'12-14 06:00', l:'y', note:'必填缺漏 6.2%（> 5%）', conn:'demo'},
   {n:'客戶抱怨申訴處理單', id:'看板 2039764141', bid:[2039764141], src:'monday', f:'每日', at:'12-14 06:00', l:'g', note:'2026-12 上線，資料累積中', conn:'demo'},
   {n:'研發文管課-工作進度追蹤', id:'看板 2035851019', bid:[2035851019], src:'monday', f:'開頁即時讀取', at:'—', l:'g', note:'經 Leader View 嵌入；3D 地圖研發文管課燈號用這份資料', conn:'demo'},
+  {n:'monday 同步器：新品開發 RD1～RD7', id:'大表 2033888520＋執行總表 2034265329 → data/shared.db', src:'monday', f:'啟動時＋每 15 分鐘', at:'—', l:'n', note:'需從本機平台開啟；同步後流程串接、部級案件、3D 地圖的研發前段改用真實資料', conn:'demo', sync:true},
   {n:'activity log（變更紀錄）', id:'各主要看板', src:'monday', f:'每日', at:'—', l:'n', note:'第二階段才讀取', conn:'none'},
   {n:'詢價／報價／接單', id:'業務 Excel 標準範本', src:'Excel', f:'每週上傳', at:'12-08', l:'g', note:'', conn:'demo'},
   {n:'財務處月報', id:'財務月報檔', src:'財務月報', f:'每月 10 日前', at:'12-09', l:'g', note:'細度：通路＋客戶', conn:'demo'},
@@ -540,6 +544,12 @@ async function monHealthLoad(force) {
 }
 const fmtTs = d => { const t = new Date(d), z = n => String(n).padStart(2, '0'); return `${z(t.getMonth() + 1)}-${z(t.getDate())} ${z(t.getHours())}:${z(t.getMinutes())}`; };
 function healthRow(h) {
+  if (h.sync) {
+    if (!LIVE.on) return LIVE.state && LIVE.state.error ? Object.assign({}, h, {l: 'r', note: '同步失敗：' + esc(LIVE.state.error)}) : h;
+    const L = LIVE.lights || {};
+    return Object.assign({}, h, {conn: 'live', at: fmtTs(LIVE.at), l: LIVE.state && LIVE.state.error ? 'y' : LIVE.stale ? 'y' : 'g',
+      note: `進行中開發案 ${LIVE.n} 件（紅 ${L.r || 0}・黃 ${L.y || 0}・綠 ${L.g || 0}）；<b>疑似 monday 狀態未更新 ${LIVE.stale} 件</b>（逾期 > 60 工作天或停留 > 標準 3 倍）${LIVE.state && LIVE.state.error ? '；最近一次同步失敗，顯示上次成功的資料' : ''} <button class="btn sm" onclick="liveSync(this)">立即同步</button>`});
+  }
   if (!h.bid) return h;
   const bs = h.bid.map(id => MONH.b[id]).filter(Boolean);
   if (MONH.st !== 'ok' || bs.length !== h.bid.length) return h;
@@ -805,7 +815,7 @@ P.dept = (id) => {
 function caseTable(list) {
   const ord = {r:0, y:1, g:2};
   return `<table><tr><th>開發單號</th><th>名稱</th><th>目前站點</th><th>期限</th><th>燈號與原因</th><th></th></tr>
-   ${[...list].sort((a, b) => ord[a.l] - ord[b.l]).map(c => `<tr><td class="num">${c.id}</td><td>${c.nm}<div class="small muted">${c.cust}・${c.pm}</div></td><td class="small">${c.st}<div class="muted">停留 ${c.days}／標準 ${c.std} 天</div></td><td class="num">${c.due}</td><td>${light(c.l)}<div class="small">${c.why.join('；') || '—'}</div></td>
+   ${[...list].sort((a, b) => ord[a.l] - ord[b.l]).map(c => `<tr><td class="num">${esc(c.id)}</td><td>${esc(c.nm)}${c.stale ? ' <span class="pill pre" title="逾期 > 60 工作天或停留 > 標準 3 倍">疑似未更新</span>' : ''}<div class="small muted">${esc(c.cust)}・${esc(c.pm)}</div></td><td class="small">${c.st}<div class="muted">停留 ${c.days}／標準 ${c.std} 天</div></td><td class="num">${c.due}</td><td>${light(c.l)}<div class="small">${c.why.join('；') || '—'}</div></td>
    <td>${ROLE === 'pm' && c.dp ? `<button class="btn sm pri" onclick="dpForm('${c.id}')">發起偏離決策</button>` : ''}</td></tr>`).join('')}</table>`;
 }
 function capBars(list) {
@@ -851,13 +861,13 @@ P.flow = () => {
       <div class="row"><span>超時</span><span class="num">${s.ov}</span></div><div style="margin-top:4px">${s.nodata ? light('n', '無關卡日期') : light(l)}</div></div>`; };
   return `<div class="crumb">商品營運處 › 流程串接</div><h2>流程串接圖</h2><p class="sub">站點顏色依平均停留 ÷ 標準天數（T7）：≥80% 黃、>100% 紅。點站點看案件。</p>
   <div class="tabs"><button class="on">新品開發 RD1～RD10</button><button onclick="alert('原型：工程變更 EC01～EC13 版面相同')">工程變更 ECR</button><button onclick="alert('原型：設計開發申請 DR01～DR06 版面相同')">設計開發申請</button><button onclick="alert('訂單到出貨：EPICOR API 尚未開放，顯示「資料未接入」')">訂單到出貨（未接入）</button></div>
-  <div class="phase">前段：啟案 → RD7 客戶確認（週期目標 17 工作天，目前 +18%）</div><div class="flow">${STATIONS.filter(s => !s.back).map(card).join('')}</div>
-  <div class="phase">後段：後段啟案 → RD10 試量產完成（週期目標 29 工作天，目前 +6%）</div><div class="flow">${STATIONS.filter(s => s.back).map(card).join('')}</div>`;
+  <div class="phase">前段：啟案 → RD7 客戶確認（週期目標 17 工作天）${LIVE.on ? ` <span class="pill cn-live">monday 真實資料・${fmtTs(LIVE.at)} 同步</span>` : ''}</div><div class="flow">${STATIONS.filter(s => !s.back).map(card).join('')}</div>
+  <div class="phase">後段：後段啟案 → RD10 試量產完成（週期目標 29 工作天）${LIVE.on ? ' <span class="pill cn-demo">示意資料・下一階段同步</span>' : ''}</div><div class="flow">${STATIONS.filter(s => s.back).map(card).join('')}</div>`;
 };
 function stationDrawer(c) {
   const s = STATIONS.find(x => x.c === c), list = CASES.filter(x => x.st.startsWith(c));
   openDrawer(`<div class="small muted">${s.c}・${s.o}</div><h2>${s.n}</h2><p>標準 ${s.std} 工作天；在站 ${s.inn} 件、平均停留 ${s.avg ?? '—'} 天、超時 ${s.ov} 件。</p>
-   ${list.length ? caseTable(list) : '<div class="note">原型只有部分示意案件；正式版列出本站全部在站案件。</div>'}`);
+   ${list.length ? caseTable(list) : `<div class="note">${LIVE.on && !s.live ? '本站尚未同步，顯示示意數字。' : LIVE.on ? '本站目前沒有在站案件。' : '原型只有部分示意案件；正式版列出本站全部在站案件。'}</div>`}`);
 }
 
 P.decisions = () => {
@@ -883,14 +893,14 @@ P.decision = (id) => {
 };
 
 P.pm = () => {
-  const mine = CASES.filter(c => c.pm === 'PM 林');
+  const mine = (LIVE.on ? CASES_DEMO : CASES).filter(c => c.pm === 'PM 林');
   const sug = mine.filter(c => c.dp);
-  return `<div class="crumb">我的工作</div><h2>我的開發案（PM 林）</h2><p class="sub">PM 限定用途：查看自己負責的開發案、待辦提示、發起 DP-DI-04。</p>
+  return `<div class="crumb">我的工作</div><h2>我的開發案（PM 林）</h2><p class="sub">PM 限定用途：查看自己負責的開發案、待辦提示、發起 DP-DI-04。${LIVE.on ? '<b>本頁仍為示意案件</b>：正式版登入後依 AD 帳號對應 monday 的 PM 欄位。' : ''}</p>
   ${sug.length ? `<div class="card bar-l r"><h3>待辦提示：建議發起偏離決策</h3>${sug.map(c => `<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><span>${light('r', '')} ${c.id} ${c.nm}：${c.why.join('；')}</span><button class="btn sm pri" onclick="dpForm('${c.id}')">發起 DP-DI-04</button></div>`).join('')}<div class="small muted">開發案紅燈且原因含逾期或站點超時時出現提示（CR-44），是否送出由 PM 決定。</div></div>` : ''}
   <div class="card" style="margin-top:14px"><h3>我負責的案件</h3>${caseTable(mine)}</div>`;
 };
 function dpForm(id) {
-  const c = CASES.find(x => x.id === id);
+  const c = CASES.find(x => x.id === id) || CASES_DEMO.find(x => x.id === id);
   openModal(`<h2>發起：方案時程或成本偏離（DP-DI-04）</h2><p class="sub">${c.id} ${c.nm}・${c.cust}</p>
   <div class="form">
    <div class="grid g2"><div><label>PM 承諾日（自動帶入）</label><input value="2026-11-25" disabled></div><div><label>預估完成日</label><input id="f-est" type="date" value="2026-12-${String(14 + (-c.dev > 10 ? 0 : 0)).padStart(2, '0')}" oninput="dpCalc()"></div></div>
@@ -2068,10 +2078,10 @@ function aiCtx() {
   const fin = canFin(), L = l => LBL[l] || l;
   const noFin = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => !/毛利|營收|USD|NT\$|成本|預算/.test(k + v)));
   const finDec = d => Object.entries(d.facts).some(([k, v]) => /毛利|營收|USD|NT\$|預算/.test(k + v));
-  const c = {說明: '原型範例數據，非真實營運數字；已移除人員姓名', 檢視身分: ROLE_NAME[ROLE], 財務數字: fin ? '此身分可看' : '此身分不可看，已從資料移除'};
+  const c = {說明: LIVE.on ? '研發前段站點與開發案為 monday 真實資料（已移除人員姓名與客戶代號）；其他為原型示意數據' : '原型範例數據，非真實營運數字；已移除人員姓名', 檢視身分: ROLE_NAME[ROLE], 財務數字: fin ? '此身分可看' : '此身分不可看，已從資料移除'};
   c.平台使用說明 = {你的選單: NAV[ROLE].map(([g, items]) => `${g}：${items.map(i => i[2] ? `${i[1]}（分頁：${i[2].map(x => TN[x]).join('、')}）` : i[1]).join('、')}`),
     頁面說明: [...new Set(navItems().map(([r]) => r.split('/')[0]))].map(k => `${navName(k) || k}｜${PAGE_HELP[k] || ''}`), 通用: GEN_HELP};
-  c.開發案 = CASES.map(x => ({編號: x.id, 名稱: x.nm, 客戶: x.cust, 站點: x.st, 單位: x.unit, 交期: x.due, 燈號: L(x.l), 原因: x.why, 停留天數: x.days, 標準天數: x.std}));
+  c.開發案 = CASES.map(x => ({編號: x.id, 名稱: x.nm, 客戶: LIVE.on ? undefined : x.cust, 站點: x.st, 單位: x.unit, 交期: x.due, 燈號: L(x.l), 原因: x.why, 停留天數: x.days, 標準天數: x.std}));
   c.決策 = DECISIONS.filter(d => fin || !finDec(d)).map(d => ({編號: d.id, 決策點: d.dp, 事項: d.t, 裁示層級: d.lv, 時限工作天: d.sla, 剩餘工作天: d.left, 狀態: d.st, 燈號: L(d.l), 事實: fin ? d.facts : noFin(d.facts), 選項: d.opts, 建議: d.rec, 升級紀錄: d.esc}));
   if (!fin && DECISIONS.some(finDec)) c.決策備註 = '另有財務類決策，此身分不可看';
   c.研發流程站點 = STATIONS.map(s => ({代碼: s.c, 名稱: s.n, 負責: s.o, 標準天數: s.std, 在站件數: s.inn, 平均停留天數: s.avg, 超時件數: s.ov}));
@@ -2293,7 +2303,27 @@ function route() {
   micaiRoute();
 }
 $('#role').onchange = e => { const [r, d] = e.target.value.split(':'); ROLE = r; if (d) MYDEPT = d; HOME.dept = 'dept/' + MYDEPT; go(HOME[ROLE]); };
+/* 本機平台：載入同步器的真實資料後重畫目前頁面 */
+function applyLive(d) {
+  if (!d) return;
+  for (const x of d.stations) { const t = STATIONS.find(y => y.c === x.c); if (t) Object.assign(t, {inn: x.inn, avg: x.avg, ov: x.ov, live: true}); }
+  CASES.splice(0, CASES.length, ...d.cases);
+  Object.assign(LIVE, {on: true, at: d.synced_at, n: d.cases.length, stale: (d.issues || {}).stale || 0, lights: d.lights});
+  const b = document.querySelector('.demo');
+  if (b && !b.dataset.live) { b.dataset.live = 1; b.insertAdjacentHTML('beforeend', ` <b>研發流程前段（NP01～NP08）與開發案清單已改用 monday 真實資料</b>（<span id="liveAt"></span> 同步）。`); }
+  const a = document.getElementById('liveAt'); if (a) a.textContent = fmtTs(d.synced_at);
+}
+async function liveLoad() {
+  if (!(window.CF_LOCAL && CF_LOCAL.sync)) return;
+  try { const j = await (await fetch('/api/data/rd')).json(); LIVE.state = j.state; if (j.data) { applyLive(j.data); route(); } else if (j.state && j.state.running) setTimeout(liveLoad, 5000); } catch (_) {}
+}
+async function liveSync(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+  try { const j = await (await fetch('/api/data/sync', {method: 'POST'})).json(); LIVE.state = j.state; if (j.data) applyLive(j.data); } catch (_) {}
+  route();
+}
 route();
+liveLoad();
 </script>
 </body>
 </html>

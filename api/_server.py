@@ -5,6 +5,8 @@
 - 只提供原型網頁（/ 為新版決策平台原型，/legacy 為舊版集團數位平台原型）與 /api/ai，其他檔案（包含 .env）一律不開放。
 - 研發文管課 Leader View：/leader/ 提供同層資料夾「主管儀表板」的網頁；/api/monday 用 .env 的 MONDAY_API_TOKEN
   代為讀取 monday（只允許查詢，拒絕 mutation），網頁不必再貼 token，token 也不會送到網頁。
+- monday 同步器（sync.py）：啟動時與每 15 分鐘唯讀同步新品開發 RD1～RD7，存進 data/shared.db；
+  /api/data/rd 提供算好的站點與開發案燈號，/api/data/sync 手動重新同步。
 
 啟動：雙擊「啟動AI平台.bat」，或執行  .venv\\Scripts\\python server.py
 """
@@ -21,6 +23,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import anthropic
+
+try:  # monday 同步器（第一階段：新品開發 RD1～RD7）
+    import sync as rdsync
+except ImportError:  # 線上展示版沒有 sync.py
+    rdsync = None
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("AI_PORT", "8765"))  # 預設 8765；可用環境變數 AI_PORT 改用其他埠
@@ -114,6 +121,40 @@ def monday_token() -> str:
     return (os.environ.get("MONDAY_API_TOKEN") or "").strip()
 
 
+SYNC_MIN = int(os.environ.get("SYNC_MINUTES", "15"))
+SYNC_LOCK = threading.Lock()
+SYNC_STATE = {"running": False, "error": "", "tried_at": ""}
+
+
+def sync_ready() -> bool:
+    return bool(rdsync and monday_token())
+
+
+def run_rd_sync(wait: bool = False) -> None:
+    """執行一次同步；同時間只跑一個（wait=True 時等正在跑的那次結束後再跑），失敗時保留上一次成功的資料。"""
+    if not sync_ready() or not SYNC_LOCK.acquire(blocking=wait, timeout=180 if wait else -1):
+        return
+    from datetime import datetime
+    SYNC_STATE.update(running=True, tried_at=datetime.now().isoformat(timespec="seconds"))
+    try:
+        s = rdsync.run_sync(monday_token())
+        SYNC_STATE["error"] = ""
+        print(f"monday 同步完成：進行中開發案 {s['counts']['active_cases']} 件（{s['synced_at'][11:16]}）")
+    except Exception as e:  # noqa: BLE001
+        SYNC_STATE["error"] = str(e)[:300]
+        print("monday 同步失敗：", SYNC_STATE["error"])
+    finally:
+        SYNC_STATE["running"] = False
+        SYNC_LOCK.release()
+
+
+def sync_loop() -> None:
+    import time
+    while True:
+        run_rd_sync()
+        time.sleep(max(SYNC_MIN, 5) * 60)
+
+
 def leader_ready() -> bool:
     return (LEADER_DIR / "index.html").is_file()
 
@@ -152,9 +193,9 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0].split("#", 1)[0]
         if path in ("/", "/index.html"):
             page = PAGE.read_bytes()
-            if leader_ready():  # 本機版：告訴平台研發文管課管理頁改用 /leader/（monday 由 .env 代讀）
-                page = page.replace(b"<head>", b'<head><script>window.CF_LOCAL={leader:"/leader/",monday:' +
-                                    (b"true" if monday_token() else b"false") + b"}</script>", 1)
+            # 本機版：告訴平台研發文管課管理頁改用 /leader/、monday 由 .env 代讀、是否有同步器的真實資料
+            local = {"leader": "/leader/" if leader_ready() else "", "monday": bool(monday_token()), "sync": sync_ready()}
+            page = page.replace(b"<head>", b"<head><script>window.CF_LOCAL=" + json.dumps(local).encode() + b"</script>", 1)
             self._send(200, page, "text/html; charset=utf-8")
         elif path == "/leader":
             self.send_response(302); self.send_header("Location", "/leader/"); self.end_headers()
@@ -164,6 +205,9 @@ class Handler(BaseHTTPRequestHandler):
             if not f:
                 return self._send(404, b"Not found", "text/plain")
             self._send(200, f.read_bytes(), LEADER_TYPES[f.suffix.lower()])
+        elif path == "/api/data/rd":
+            snap = rdsync.load_latest() if rdsync else None
+            self._json(200, {"ready": sync_ready(), "data": snap, "state": SYNC_STATE, "every_min": SYNC_MIN})
         elif path == "/api/monday/status":
             self._json(200, {"monday": bool(monday_token())})
         elif path == "/legacy":
@@ -176,6 +220,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/api/monday":
             return self._monday()
+        if self.path == "/api/data/sync":  # 手動重新同步（只接受本機網頁）
+            origin = self.headers.get("Origin", "")
+            if origin and origin not in (f"http://{HOST}:{PORT}", f"http://localhost:{PORT}"):
+                return self._json(403, {"error": "不接受來自其他網站的請求"})
+            if not sync_ready():
+                return self._json(503, {"error": "沒有同步器或 .env 沒有 MONDAY_API_TOKEN"})
+            run_rd_sync(wait=True)
+            return self._json(200 if not SYNC_STATE["error"] else 502,
+                              {"data": rdsync.load_latest(), "state": SYNC_STATE})
         if self.path != "/api/ai":
             return self._send(404, b"Not found", "text/plain")
         # 只接受本機網頁送來的請求
@@ -247,6 +300,9 @@ if __name__ == "__main__":
     print(f"AI 平台已啟動：{url}（關閉這個視窗即停止）")
     if leader_ready():
         print(f"研發文管課 Leader View：{url}leader/（monday：{'讀 .env 的 MONDAY_API_TOKEN' if monday_token() else '.env 沒有 MONDAY_API_TOKEN，需在網頁貼 token'}）")
+    if sync_ready():
+        print(f"monday 同步器：啟動後開始同步新品開發 RD1～RD7，之後每 {SYNC_MIN} 分鐘一次（資料存在 data\\shared.db）")
+        threading.Thread(target=sync_loop, daemon=True).start()
     if "--no-browser" not in sys.argv:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
