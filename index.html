@@ -217,6 +217,7 @@ main.full{padding:0}
 .m3 .row2{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}
 .m3 .row2 span{color:var(--ink2)}
 .m3 .sec{font-size:11.5px;color:var(--ink2);letter-spacing:1px;margin:12px 0 4px}
+.m3 .lg-r{display:flex;gap:12px;align-items:center;padding:5px 0;border-top:1px solid #f0eef4;font-size:13px}.m3 .lg-s{flex:none;width:158px;display:flex;justify-content:center;align-items:center;gap:4px}.m3 .lg-s .sg,.m3 .lg-s .bn{display:inline-flex}.m3 .lg-n{font-size:12px;color:var(--ink2);margin:6px 0 0;line-height:1.6}
 .m3 .li{display:flex;gap:8px;align-items:center;padding:7px 6px;border-radius:9px;cursor:pointer;font-size:13px}
 .m3 .li:hover{background:#f3f1f8}
 .m3 .li .t{flex:1}
@@ -1745,6 +1746,27 @@ const M3 = (() => {
     if (a === 'pause') { st.paused = !st.paused; b.innerHTML = st.paused ? '▶ 播放' : '❚❚ 暫停'; }
     if (a === 'rot') { st.rot = !st.rot; b.classList.toggle('on', st.rot); }
     if (['data', 'arcs', 'risk'].includes(a)) { st.show[a] = !st.show[a]; b.classList.toggle('on', st.show[a]); }
+    if (a === 'legend') {
+      const lg = (sw, t, d) => `<div class="lg-r"><span class="lg-s">${sw}</span><div><b>${t}</b>${d ? `<div class="small muted">${d}</div>` : ''}</div></div>`;
+      const dash = c => `<svg width="120" height="10" aria-hidden="true"><line x1="2" y1="5" x2="118" y2="5" stroke="${c}" stroke-width="3" stroke-dasharray="7 5" stroke-linecap="round"/></svg>`;
+      return sheet(`<h3>圖例</h3>
+        <div class="sec">燈號（形狀＋顏色，色弱也分得出）</div>
+        ${lg(light('g', ''), '正常')}${lg(light('y', ''), '注意')}${lg(light('r', ''), '異常')}${lg(light('n', ''), '資料不足', 'monday 沒有資料或名單未提供，例如機構研發課、材料研發課、BDA')}
+        <div class="lg-n"><b>各課</b>：紅＝負荷 > 100% 或紅燈案件 ≥ 5；黃＝負荷 ≥ 85% 或有紅燈案件。<br><b>站點</b>：平均停留 ÷ 標準天數，> 1 紅、0.8–1 黃、其餘綠。</div>
+        <div class="sec">名稱標籤</div>
+        ${lg(`<span class="sg" style="--c:${SC.r}">${light('r', '')}<b>開發二課</b><span class="bdg">紅 6</span></span>`, '課的燈號與紅燈案件數', '左側色條與圖示是課的燈號，「紅 6」＝6 件紅燈案件')}
+        ${lg(`<span class="bdg y">黃 1</span>`, '黃燈案件數')}
+        ${lg(`<span class="bdg app">↗</span>`, '有部門管理頁', '點課 → 「部門管理狀態」，跳到該課自己的管理頁')}
+        ${lg(`<span class="bn">北美客戶<span class="p2b">第二階段</span></span>`, '第二階段才接入的單位', '目前是範例資料')}
+        <div class="sec">浮在建築上方的標記</div>
+        ${lg(`<span class="ev y">✉!</span><span class="ev r">✉!</span>`, '待決策', '框的顏色是這筆決策的燈號；點它開啟決策')}
+        ${lg(`<span class="pn y">▲</span><span class="pn r">■</span>`, '風險', '黃底三角＝黃燈風險，紅底方塊＝紅燈風險；綠燈風險不顯示')}
+        <div class="sec">線條與流程</div>
+        ${lg(dash(SC.g) , '交接串聯（順暢）', '哪個課負責哪個站點、站點與上下游單位怎麼銜接')}
+        ${lg(dash(SC.y), '交接串聯（注意）')}${lg(dash(SC.r), '交接串聯（異常）')}
+        ${lg('<span class="small"><b>NP01 → NP13</b></span>', '研發流程站點（輸送帶）', '下方站點列的件數＝目前在該站的案件數，點站點看明細')}
+        <div class="lg-n">左側「交接串聯」「風險與決策」可開關這兩類圖層；點地圖上任何物件都會開啟明細。</div>`);
+    }
     if (a === 'zin') fly({k: Math.min(st.k * 1.4, st.home.k * 6)});
     if (a === 'zout') fly({k: Math.max(st.k / 1.4, st.ghome.k * .8)});
     if (a === 'list') sheet(`<h3>各課一覽</h3>${UN.map(u => li(ul(u), `${u.n}<span class="small muted">・${DNAME[u.d]}</span>`, `負荷 ${u.load == null ? '—' : u.load + '%'}・紅 ${u.red || 0}`, `M3.open('u:${u.id}')`)).join('')}`);
@@ -1918,7 +1940,7 @@ P.map = () => {
   <div class="hud tops"><button class="mb" data-a="list">👥 各課一覽</button><button class="mb" onclick="go('decisions')">✉ 待決策<span class="n">${pend}</span></button><button class="mb dk" onclick="go('division')">◧ 處級駕駛艙</button></div>
   <div class="hud hint">左鍵拖曳平移・右鍵或 Shift 拖曳旋轉・滾輪縮放・點物件看明細</div>
   <div class="hud ctl"><button class="mb" data-a="home">⟲ 營運處全景</button><button class="mb" data-a="group">🌐 集團全景</button><button class="mb" data-a="pause">❚❚ 暫停</button><button class="mb" data-a="rot">↻ 自動旋轉</button>
-    <button class="mb" data-a="data">▦ 全部數據</button><button class="mb on" data-a="arcs">⌁ 交接串聯</button><button class="mb on" data-a="risk">⚑ 風險與決策</button></div>
+    <button class="mb" data-a="data">▦ 全部數據</button><button class="mb on" data-a="arcs">⌁ 交接串聯</button><button class="mb on" data-a="risk">⚑ 風險與決策</button><button class="mb" data-a="legend">ⓘ 圖例</button></div>
   <div class="hud glass tl">${chips}</div>
   <div class="hud reg"><button class="mb" data-r="curt">窗簾營運部</button><button class="mb" data-r="dev">窗簾開發部</button><button class="mb" data-r="bd">商業設計部</button>
     <button class="mb" data-r="di">直屬單位</button><button class="mb" data-r="line">研發流程線</button><button class="mb" data-r="down">製造與出貨</button><button class="mb" data-r="mkt">市場與品牌</button><button class="mb" data-r="sup">集團支援</button>
