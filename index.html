@@ -351,7 +351,7 @@ body.mapmode #micai{display:none}
   <span class="who">檢視身分</span>
   <select id="role" aria-label="檢視身分">
     <option value="chair">董事長</option>
-    <option value="gm" selected>總經理（兼商品營運處處長）</option>
+    <option value="gm" selected>總經理</option>
     <optgroup label="部主管（依負責部門）">
       <option value="dept:curt">部主管・窗簾營運部</option>
       <option value="dept:dev">部主管・窗簾開發部</option>
@@ -510,22 +510,42 @@ const PAIN = [
 // 資料健康：n 連結名稱、id 看板 ID／檔案、src 來源系統、f 頻率、at 最後更新、l 狀態燈、note 說明
 // conn 資料連線：live 已連線（真實資料）、demo 示意資料（尚未連線）、none 未接入；dcc 依本機 monday 代讀或即時摘要判斷
 const HEALTH = [
-  {n:'RD 1~7 業務開發需求大表', id:'看板 2033888520', src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:45', l:'g', note:'', conn:'demo'},
-  {n:'RD 8~10 業務開發需求大表', id:'看板 5006999210', src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:45', l:'g', note:'', conn:'demo'},
-  {n:'ECR 工程變更需求單', id:'看板 5015630571', src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:44', l:'g', note:'', conn:'demo'},
-  {n:'任務管理（業務一／二／三課）', id:'看板 5032485727／5032500175／5032500396', src:'monday', f:'每日', at:'12-14 06:00', l:'y', note:'必填缺漏 6.2%（> 5%）', conn:'demo'},
-  {n:'客戶抱怨申訴處理單', id:'看板 2039764141', src:'monday', f:'每日', at:'12-14 06:00', l:'g', note:'2026-12 上線，資料累積中', conn:'demo'},
-  {n:'研發文管課-工作進度追蹤', id:'看板 2035851019', src:'monday', f:'開頁即時讀取', at:'—', l:'g', note:'經 Leader View 嵌入；3D 地圖研發文管課燈號用這份資料', conn:'dcc'},
+  {n:'RD 1~7 業務開發需求大表', id:'看板 2033888520', bid:[2033888520], src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:45', l:'g', note:'', conn:'demo'},
+  {n:'RD 8~10 業務開發需求大表', id:'看板 5006999210', bid:[5006999210], src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:45', l:'g', note:'', conn:'demo'},
+  {n:'ECR 工程變更需求單', id:'看板 5015630571', bid:[5015630571], src:'monday', f:'webhook＋每 15 分鐘', at:'12-14 16:44', l:'g', note:'', conn:'demo'},
+  {n:'任務管理（業務一／二／三課）', id:'看板 5032485727／5032500175／5032500396', bid:[5032485727,5032500175,5032500396], src:'monday', f:'每日', at:'12-14 06:00', l:'y', note:'必填缺漏 6.2%（> 5%）', conn:'demo'},
+  {n:'客戶抱怨申訴處理單', id:'看板 2039764141', bid:[2039764141], src:'monday', f:'每日', at:'12-14 06:00', l:'g', note:'2026-12 上線，資料累積中', conn:'demo'},
+  {n:'研發文管課-工作進度追蹤', id:'看板 2035851019', bid:[2035851019], src:'monday', f:'開頁即時讀取', at:'—', l:'g', note:'經 Leader View 嵌入；3D 地圖研發文管課燈號用這份資料', conn:'demo'},
   {n:'activity log（變更紀錄）', id:'各主要看板', src:'monday', f:'每日', at:'—', l:'n', note:'第二階段才讀取', conn:'none'},
   {n:'詢價／報價／接單', id:'業務 Excel 標準範本', src:'Excel', f:'每週上傳', at:'12-08', l:'g', note:'', conn:'demo'},
   {n:'財務處月報', id:'財務月報檔', src:'財務月報', f:'每月 10 日前', at:'12-09', l:'g', note:'細度：通路＋客戶', conn:'demo'},
   {n:'訂單到出貨', id:'EPICOR', src:'ERP', f:'每日', at:'—', l:'n', note:'資訊單位尚未開放 API', conn:'none'}
 ];
 const CONN_LBL = {live:['已連線・真實資料','cn-live'], demo:['示意資料・未連線','cn-demo'], none:['未接入','cn-none'], off:['可連線・需本機啟動','cn-none']};
+/* monday 即時檢查：本機啟動且 .env 有 monday 金鑰時，經 server.py 唯讀代讀各看板筆數與最後異動時間 */
+const MONH = {st: 'idle', b: {}, at: null, err: ''};
+const MONH_IDS = () => [...new Set(HEALTH.flatMap(h => h.bid || []))];
+async function monHealthLoad(force) {
+  if (!(window.CF_LOCAL && window.CF_LOCAL.monday) || MONH.st === 'loading' || (MONH.st === 'ok' && !force)) return;
+  MONH.st = 'loading';
+  try {
+    const r = await fetch('/api/monday', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({query: `query { boards(ids:[${MONH_IDS().join(',')}]) { id name items_count updated_at state } }`})});
+    const j = await r.json();
+    if (!r.ok || j.errors || !j.data) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || j.error_message || ('HTTP ' + r.status));
+    MONH.b = {}; for (const x of j.data.boards || []) MONH.b[x.id] = x;
+    MONH.st = 'ok'; MONH.at = new Date(); MONH.err = '';
+  } catch (e) { MONH.st = 'err'; MONH.err = String(e.message || e); }
+  if (location.hash.startsWith('#/health')) route();
+}
+const fmtTs = d => { const t = new Date(d), z = n => String(n).padStart(2, '0'); return `${z(t.getMonth() + 1)}-${z(t.getDate())} ${z(t.getHours())}:${z(t.getMinutes())}`; };
 function healthRow(h) {
-  if (h.conn !== 'dcc') return h;
-  const L = typeof unitLive === 'function' ? unitLive('dcc') : null, on = !!(L || (window.CF_LOCAL && window.CF_LOCAL.monday));
-  return Object.assign({}, h, {conn: on ? 'live' : 'off', at: L ? fmtLiveAt(L.at) : (on ? '開頁時讀取' : '—'), l: on ? 'g' : 'n'});
+  if (!h.bid) return h;
+  const bs = h.bid.map(id => MONH.b[id]).filter(Boolean);
+  if (MONH.st !== 'ok' || bs.length !== h.bid.length) return h;
+  const n = bs.reduce((x, b) => x + (b.items_count || 0), 0), last = bs.map(b => b.updated_at).sort().pop(), act = bs.every(b => b.state === 'active');
+  return Object.assign({}, h, {conn: 'live', at: last ? fmtTs(last) : '—', l: act ? 'g' : 'y',
+    note: `共 ${n} 筆${bs.length > 1 ? `（${bs.map(b => b.items_count).join('／')}）` : ''}（最後更新＝看板最後異動時間）${act ? '' : '；有看板已封存或刪除'}${h.note && h.conn !== 'demo' ? '；' + h.note : ''}`});
 }
 const healthRows = () => HEALTH.map(healthRow);
 const STD = [
@@ -549,9 +569,9 @@ let MYDEPT = 'dev';
 const DEPT_NM = {curt: '窗簾營運部', dev: '窗簾開發部', bd: '商業設計部', rdc: '研發中心'};
 const myDeptNm = () => DEPT_NM[MYDEPT];
 /* 決策層級顯示：處級決策由總經理兼任處長裁示 */
-const lvNm = lv => lv === '處長' ? '處級（總經理兼）' : lv;
+const lvNm = lv => lv === '處長' ? '處級（總經理）' : lv;
 /* 角色權限（人員與權限頁可調整；原型存在這台電腦的瀏覽器） */
-const PERM_ROLES = [['chair','董事長'],['gm','總經理（兼處長）'],['dept','部主管'],['pm','PM'],['admin','管理員'],['viewer','檢視者']];
+const PERM_ROLES = [['chair','董事長'],['gm','總經理'],['dept','部主管'],['pm','PM'],['admin','管理員'],['viewer','檢視者']];
 const PERM_DEF = [
   ['scope', '可看的資料範圍', {chair:'集團全部', gm:'集團全部（含商品營運處）', dept:'負責部門的明細；其他部只看燈號與件數', pm:'自己負責的開發案與決策', admin:'全部（不含財務金額）', viewer:'被授權的頁面'}],
   ['fin', '看財務數字（營收、毛利、金額）', {chair:1, gm:1, dept:0, pm:0, admin:0, viewer:0}],
@@ -559,7 +579,7 @@ const PERM_DEF = [
   ['stdp', '提出判斷標準修正', {chair:0, gm:1, dept:1, pm:0, admin:1, viewer:0}],
   ['stda', '核定判斷標準', {chair:'—', gm:'核定', dept:'—', pm:'—', admin:'—', viewer:'—'}],
   ['ai', 'Micai 可讀的資料', {chair:'集團全部', gm:'集團全部', dept:'商品營運處（不含財務）', pm:'開發案、決策、站點', admin:'集團全部（不含財務）', viewer:'只有導覽'}],
-  ['users', '維護人員與權限', {chair:0, gm:0, dept:0, pm:0, admin:1, viewer:0}]
+  ['users', '維護帳號與權限', {chair:0, gm:0, dept:0, pm:0, admin:1, viewer:0}]
 ];
 let PERM_EDIT = {};
 try { PERM_EDIT = JSON.parse(localStorage.getItem('proto_perm') || '{}'); } catch (_) {}
@@ -645,10 +665,10 @@ const G_GOAL = ['strategy', 'pain', 'leading'], G_OPS = ['division', 'flow', 'ca
 const G_DEPT = ['dept/curt', 'dept/dev', 'dept/bd', 'dept/rdc', 'dept/di'], G_STD = ['standards/kpi', 'standards/case', 'standards/dp', 'standards/risk', 'standards/rule', 'standards/all'];
 const NAV = {
   chair: [['高層', [['home', '集團總覽'], ['decisions', '待我決策'], ['strategy', '策略與改善', G_GOAL], ['risks', '風險'], ['org', '營運地圖', G_MAP]]]],
-  gm:    [['高層', [['home', '集團總覽'], ['decisions', '決策'], ['strategy', '策略與改善', G_GOAL], ['org', '營運地圖', G_MAP]]], ['處部（兼處長）', [['division', '商品營運處', G_OPS], ['dept/curt', '各部', G_DEPT]]], ['管理', [['standards', '設定與資料', G_SYS]]]],
+  gm:    [['高層', [['home', '集團總覽'], ['decisions', '決策'], ['strategy', '策略與改善', G_GOAL], ['org', '營運地圖', G_MAP]]], ['處部', [['division', '商品營運處', G_OPS], ['dept/curt', '各部', G_DEPT]]], ['管理', [['standards', '設定與資料', G_SYS], ['users', '帳號與權限']]]],
   get dept() { return [['本部', [['dept/' + MYDEPT, myDeptNm()], ['decisions', '決策']]], ['參考', [['division', '商品營運處', G_OPS], ['standards', '指標參數設定']]]]; },
   pm:    [['我的工作', [['pm', '我的開發案'], ['decisions', '我發起的決策']]]],
-  admin: [['設定維護', [['users', '人員與權限'], ['standards/rd', 'RD 站點標準天數'], ['standards/kpi', '指標與判斷標準', G_STD], ['health', '資料健康'], ['apps', '單位管理頁']]], ['檢視', [['home', '集團總覽'], ['division', '商品營運處', ['division', 'flow']], ['org', '營運地圖', G_MAP]]]]
+  admin: [['設定維護', [['users', '帳號與權限'], ['standards/rd', 'RD 站點標準天數'], ['standards/kpi', '指標與判斷標準', G_STD], ['health', '資料健康'], ['apps', '單位管理頁']]], ['檢視', [['home', '集團總覽'], ['division', '商品營運處', ['division', 'flow']], ['org', '營運地圖', G_MAP]]]]
 };
 /* 目前路由屬於哪個入口（含分頁） */
 const navOf = r => { for (const [, items] of NAV[ROLE]) for (const it of items) if (it[0] === r || (it[2] && it[2].includes(r))) return it; return null; };
@@ -886,7 +906,7 @@ function dpForm(id) {
 function dpCalc() {
   const dev = +$('#f-dev').value, cost = +$('#f-cost').value, top = $('#f-top').checked;
   const up = dev > 10 || cost > 5 || top;
-  $('#f-calc').innerHTML = `判定層級：<b>${up ? '處級（總經理兼）' : '窗簾開發部主管'}</b>，SLA <b>${up ? 3 : 2} 工作天</b><div class="small muted">${up ? '超過條件：' + [dev > 10 ? '偏離 > 10 工作天' : '', cost > 5 ? '成本超出 > 5%' : '', top ? '前 5 大客戶' : ''].filter(Boolean).join('、') : '偏離 ≤ 10 工作天、成本 ≤ 5%、非前 5 大客戶'}；逾時自動升級上一層。</div>`;
+  $('#f-calc').innerHTML = `判定層級：<b>${up ? '處級（總經理）' : '窗簾開發部主管'}</b>，SLA <b>${up ? 3 : 2} 工作天</b><div class="small muted">${up ? '超過條件：' + [dev > 10 ? '偏離 > 10 工作天' : '', cost > 5 ? '成本超出 > 5%' : '', top ? '前 5 大客戶' : ''].filter(Boolean).join('、') : '偏離 ≤ 10 工作天、成本 ≤ 5%、非前 5 大客戶'}；逾時自動升級上一層。</div>`;
 }
 
 P.risks = () => `<div class="crumb">風險</div><h2>風險</h2><p class="sub">紅燈風險每週、黃燈每 2 週更新，超過標「未追蹤」（R4）。</p>
@@ -1088,7 +1108,7 @@ function stdReset() { if (!confirm('清除這台電腦上的原型修正紀錄�
    ===================================================================== */
 const USERS0 = [
   {ac: 'demo01', n: '示範帳號 01', unit: '集團', title: '董事長', role: 'chair', dept: '', pages: [], st: '啟用', last: '12-14'},
-  {ac: 'demo02', n: '示範帳號 02', unit: '總經理室', title: '總經理（兼商品營運處處長）', role: 'gm', dept: '', pages: [], st: '啟用', last: '12-16'},
+  {ac: 'demo02', n: '示範帳號 02', unit: '總經理室', title: '總經理', role: 'gm', dept: '', pages: [], st: '啟用', last: '12-16'},
   {ac: 'demo04', n: '示範帳號 04', unit: '窗簾營運部', title: '部主管', role: 'dept', dept: 'curt', pages: [], st: '啟用', last: '12-15'},
   {ac: 'demo05', n: '示範帳號 05', unit: '窗簾開發部', title: '部主管', role: 'dept', dept: 'dev', pages: [], st: '啟用', last: '12-16'},
   {ac: 'demo06', n: '示範帳號 06', unit: '商業設計部', title: '部主管', role: 'dept', dept: 'bd', pages: [], st: '啟用', last: '12-12'},
@@ -1117,11 +1137,11 @@ const uScope = u => u.role === 'dept' ? (u.dept ? `${DEPT_NM[u.dept]}明細；�
 
 P.users = () => {
   const on = USERS.filter(u => u.st === '啟用').length, cover = Object.keys(DEPT_NM).filter(d => uDeptHeads(d).length).length, nd = Object.keys(DEPT_NM).length;
-  return `<div class="crumb">設定維護 › 人員與權限</div><h2>人員與權限</h2>
-  <p class="sub">正式版以公司 AD／SSO 登入，人員、單位、職稱每日從 AD 同步；平台只維護 AD 沒有的三件事：<b>角色、負責部門（部主管）、額外可看頁面</b>。不設代理；權限檢查在伺服器端執行（SRS FR-01～05）。${uCan() ? '' : ' <b>你目前的身分只能檢視。</b>'}</p>
+  return `<div class="crumb">${ROLE === 'admin' ? '設定維護' : '管理'} › 帳號與權限</div><h2>帳號與權限</h2>
+  <p class="sub">正式版以公司 AD／SSO 登入，人員、單位、職稱每日從 AD 同步；平台只維護 AD 沒有的三件事：<b>角色、負責部門（部主管）、額外可看頁面</b>。不設代理；權限檢查在伺服器端執行（SRS FR-01～05）。${uCan() ? '' : ' <b>你目前的身分只能檢視；新增、修改帳號由管理員操作（可在「角色權限」分頁開放「維護帳號與權限」給其他角色）。</b>'}</p>
   <div class="grid g4">
     <div class="card kpi"><div class="lab">帳號</div><div class="val num">${USERS.length}</div><div class="small muted">啟用 ${on}・停用 ${USERS.length - on}</div></div>
-    <div class="card kpi"><div class="lab">角色</div><div class="val num">${PERM_ROLES.length}</div><div class="small muted">總經理兼商品營運處處長</div></div>
+    <div class="card kpi"><div class="lab">角色</div><div class="val num">${PERM_ROLES.length}</div><div class="small muted">董事長、總經理、部主管、PM、管理員、檢視者</div></div>
     <div class="card kpi ${cover < nd ? 'click' : ''}" onclick="UF.tab='dept';route()"><div class="lab">部門已指定部主管</div><div class="val num">${cover}／${nd}</div><div class="small muted">${cover < nd ? '有部門尚未指定' : '每個部都有負責人'}</div></div>
     <div class="card kpi"><div class="lab">變更紀錄</div><div class="val num">${ULOG.length}</div><div class="small muted">這台電腦上的原型操作</div></div>
   </div>
@@ -1159,11 +1179,11 @@ function uAccHtml() {
 function uDeptHtml() {
   const row = (nm, who, note) => `<tr><td><b>${nm}</b></td><td>${who}</td><td class="small muted">${note}</td></tr>`;
   const heads = d => { const h = uDeptHeads(d); return h.length ? h.map(u => `${esc(u.n)} <span class="small muted">${esc(u.ac)}</span>`).join('<br>') : '<span style="color:var(--crit)">未指定</span>'; };
-  return `<p class="small muted" style="margin:0 0 8px">每個部指定一位部主管；部主管只能裁示、修正自己負責部門的事項。直屬單位（專案管理課、BOM 組、研發文管課、流程管理師）沒有部主管，由總經理（兼處長）直接管理。</p>
+  return `<p class="small muted" style="margin:0 0 8px">每個部指定一位部主管；部主管只能裁示、修正自己負責部門的事項。直屬單位（專案管理課、BOM 組、研發文管課、流程管理師）沒有部主管，由總經理直接管理。</p>
     <table><tr><th style="width:200px">部門</th><th>部主管</th><th>說明</th></tr>
     ${Object.keys(DEPT_NM).map(d => row(DEPT_NM[d], heads(d), uDeptHeads(d).length > 1 ? '<b style="color:#7a5a00">同一部有 2 位以上部主管，請確認</b>' : '部主管層級決策、本部判斷標準修正提案')).join('')}
-    ${row('商品營運處（處級）', '總經理（兼處長）', '處級決策、判斷標準核定；不另設處長帳號')}
-    ${row('直屬單位', '總經理（兼處長）', '專案管理課、BOM 組、研發文管課、流程管理師')}
+    ${row('商品營運處（處級）', '總經理', '處級決策、判斷標準核定；不另設處長帳號')}
+    ${row('直屬單位', '總經理', '專案管理課、BOM 組、研發文管課、流程管理師')}
     ${row('家紡營運部', '<span class="muted">保留</span>', '第二階段接入時再指定')}</table>
     ${uCan() ? '<div class="note">要更換部主管：到「帳號」分頁編輯該帳號，角色選「部主管」並指定負責部門。</div>' : ''}`;
 }
@@ -1235,7 +1255,7 @@ function uExport() {
     .concat(uRows().map(u => [u.ac, u.n, u.unit, u.title, roleNm(u.role), DEPT_NM[u.dept] || '', uScope(u), (u.pages || []).map(pageNm).join('、'), u.st].map(q).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv'}));
-  a.download = '人員與權限_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+  a.download = '帳號與權限_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function uReset() {
@@ -1243,7 +1263,15 @@ function uReset() {
   USERS = USERS0.map(u => ({...u, pages: [...u.pages]})); ULOG = []; PERM_EDIT = {}; uSave(); route();
 }
 
+function healthMonBar() {
+  if (!(window.CF_LOCAL && window.CF_LOCAL.monday)) return '<b>monday 即時檢查</b>：需從本機平台開啟（雙擊「啟動AI平台.bat」）且 .env 已填 monday 金鑰，才能直接讀 monday；目前 monday 列顯示示意資料。';
+  if (MONH.st === 'idle') setTimeout(() => monHealthLoad(), 0);
+  const b = '<button class="btn sm" onclick="monHealthLoad(true)">重新檢查</button>';
+  return MONH.st === 'ok' ? `<b>monday 即時檢查</b>：已用本機 .env 的金鑰唯讀讀取 ${Object.keys(MONH.b).length} 個看板（${fmtTs(MONH.at)}）。這裡顯示的是各看板的真實筆數與最後異動時間；<b>燈號、KPI 等計算結果仍是示意</b>，要等 monday 同步器依欄位對應表上線後才改用真實資料。 ${b}`
+    : MONH.st === 'err' ? `<b>monday 即時檢查失敗</b>：${esc(MONH.err)} ${b}` : '<b>monday 即時檢查</b>：讀取中…';
+}
 P.health = () => `<div class="crumb">管理 › 資料健康</div><h2>資料健康</h2><p class="sub">每個連結的來源系統、是否已連到真實資料，以及資料是否準時完整。超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率 > 5% 黃、> 10% 紅。</p>
+  <div class="note" style="margin:0 0 10px">${healthMonBar()}</div>
   <div class="note" style="margin:0 0 10px"><b>資料連線</b>：這個連結的數字是不是真的（已連線＝讀到來源的真實資料；示意＝原型用的假資料）。<b>狀態</b>：資料有沒有準時、完整（正常／注意／異常）。兩者分開看：「已連線」且「正常」才代表數字可信；「示意資料」列的狀態也只是示意。</div>
   <div class="card"><table><tr><th>連結名稱</th><th>資料來源</th><th>頻率</th><th>最後更新</th><th>資料連線</th><th>狀態</th><th>說明</th></tr>
   ${healthRows().map(h => `<tr><td>${h.n}<div class="small muted">${h.id}</div></td><td><span class="pill">${h.src}</span></td><td>${h.f}</td><td class="num">${h.at}</td><td><span class="pill ${CONN_LBL[h.conn][1]}">${CONN_LBL[h.conn][0]}</span></td><td>${h.conn === 'none' ? '<span class="muted">—</span>' : light(h.l, h.l === 'n' ? '未連線' : undefined)}</td><td class="small">${h.note}</td></tr>`).join('')}</table></div>`;
@@ -2020,7 +2048,7 @@ const PAGE_HELP = {
   leading: '領先指標：詢價、報價、接單的 12 個月漏斗與趨勢。v1 只看趨勢與去年同期，不給燈號。怎麼看：①方向：詢價、報價連續上升，未來營收可能跟上，連續下滑是提早警訊；②轉換率（接單÷報價）：件數變多但轉換率下降，代表成交變差，要追問價格、交期或產品競爭力；③和營收對照：方向相反時兩者並列，由業務或財務說明原因。門檻待資料累積 6 個月後由總經理訂（待確認）。',
   capacity: '人力負荷：課負荷 = 在手案件加權數 ÷（每人標準件數 × 人數）。超過 100% 紅、85～100% 黃；連續 4 週紅會提示資源調度決策 DP-DI-01。',
   standards: '指標參數設定：全部 158 項判斷標準。可篩選、搜尋、看依據；要改數值按「修正」，流程是提出 → 總經理核定。最下方有代碼對照表。',
-  users: '人員與權限：帳號頁維護每個人的角色、負責部門（部主管）與額外可看頁面，不設代理（正式版人員與單位由 AD 同步）；部門負責人頁看每個部由誰負責；角色權限頁是各角色能看什麼、能做什麼的對照表，勾選項可以直接切換；所有修改留紀錄。',
+  users: '帳號與權限：帳號頁維護每個人的角色、負責部門（部主管）與額外可看頁面，不設代理（正式版人員與單位由 AD 同步）；部門負責人頁看每個部由誰負責；角色權限頁是各角色能看什麼、能做什麼的對照表，勾選項可以直接切換；所有修改留紀錄。',
   health: '資料健康：每個連結的來源系統（monday、Excel、財務月報、ERP）、資料連線（已連線＝真實資料，示意＝原型假資料，未接入）、最後更新時間與狀態。超過更新頻率 1.5 倍顯示灰燈「資料過期」；必填缺漏率超過 5% 黃、超過 10% 紅。資料不準時，相關燈號會變灰。',
   map: '3D 營運地圖：把商品營運處畫成一座園區，各課是建築，研發流程是輸送帶。左鍵拖曳平移、右鍵或 Shift 拖曳旋轉、滾輪縮放；點建築或站點看明細。右側按鈕跳到各區，「集團全景」可看其他單位（第二階段）。'
 };
@@ -2131,7 +2159,7 @@ function aiTab(t) {
       <div class="ai-row">${bs.map((b, i) => B(b[0], b[1], i ? '' : 'pri')).join('')}</div>`;
   } else if (t === 'ask') {
     const tips = ROLE === 'pm' ? ['我負責的案件哪一件最危險？', '什麼情況要發起 DP-DI-04？', '我要去哪裡看自己發起的決策？', '燈號是怎麼判斷的？']
-      : ['今天最需要我處理的 3 件事？', '哪些開發案需要總經理（兼處長）介入？為什麼？', '開發二課負荷 118%，有什麼調度建議？', '我要去哪裡看開發案卡在哪一站？', '需求退單率偏高，可能的原因與對策？', 'U1 課燈號是怎麼判斷的？'];
+      : ['今天最需要我處理的 3 件事？', '哪些開發案需要總經理介入？為什麼？', '開發二課負荷 118%，有什麼調度建議？', '我要去哪裡看開發案卡在哪一站？', '需求退單率偏高，可能的原因與對策？', 'U1 課燈號是怎麼判斷的？'];
     h = `<p class="ai-note">可以問數字、原因、建議，也可以問「某個資訊在哪裡看」。</p><div class="ai-chips">${tips.map(q => `<button onclick="aiAsk(this.firstChild.textContent)">${q}</button>`).join('')}</div>`;
   } else if (t === 'tools') {
     const fin = canFin(), finDec = d => Object.entries(d.facts).some(([k, v]) => /毛利|營收|USD|NT\$|預算/.test(k + v));
