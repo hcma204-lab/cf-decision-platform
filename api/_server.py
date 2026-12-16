@@ -3,12 +3,17 @@
 - 只在本機 127.0.0.1 提供服務，其他電腦連不到。
 - 從同資料夾的 .env 讀取 ANTHROPIC_API_KEY，金鑰只留在這支程式裡，不會送到網頁。
 - 只提供原型網頁（/ 為新版決策平台原型，/legacy 為舊版集團數位平台原型）與 /api/ai，其他檔案（包含 .env）一律不開放。
+- 研發文管課 Leader View：/leader/ 提供同層資料夾「主管儀表板」的網頁；/api/monday 用 .env 的 MONDAY_API_TOKEN
+  代為讀取 monday（只允許查詢，拒絕 mutation），網頁不必再貼 token，token 也不會送到網頁。
 
 啟動：雙擊「啟動AI平台.bat」，或執行  .venv\\Scripts\\python server.py
 """
 
 import json
 import os
+import re
+import urllib.error
+import urllib.request
 import sys
 import threading
 import webbrowser
@@ -24,6 +29,10 @@ PAGE = BASE / "Kenny提供" / "研發流程3D看板_討論用" / "原型" / "決
 LEGACY_PAGE = BASE / "集團數位平台_原型v0.1.html"
 MODEL = "claude-opus-5-5"
 MAX_BODY = 512 * 1024  # 單次請求上限 512 KB
+LEADER_DIR = Path(os.environ.get("LEADER_DIR") or (BASE.parent / "主管儀表板")).resolve()  # 研發文管課 Leader View 原始碼
+LEADER_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+                ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".json": "application/json"}
+MONDAY_API = "https://api.monday.com/v2"
 
 
 def load_env(path: Path) -> None:
@@ -101,6 +110,32 @@ def ask_claude(mode: str, role: str, unit: str, question: str, context: dict) ->
     return text or "（AI 沒有回傳內容）"
 
 
+def monday_token() -> str:
+    return (os.environ.get("MONDAY_API_TOKEN") or "").strip()
+
+
+def leader_ready() -> bool:
+    return (LEADER_DIR / "index.html").is_file()
+
+
+def readonly_query(query: str) -> bool:
+    """只允許 monday 查詢：去掉字串與註解後，不可出現 mutation／subscription。"""
+    bare = re.sub(r'"(?:\\.|[^"\\])*"', '""', query)
+    bare = re.sub(r"#[^\n]*", "", bare)
+    return not re.search(r"\b(mutation|subscription)\b", bare)
+
+
+def leader_file(rel: str):
+    """/leader/ 底下只給 Leader View 資料夾內的網頁資源；不給隱藏檔、.bat、說明文件以外的類型。"""
+    rel = rel or "index.html"
+    if any(part.startswith(".") for part in rel.split("/")):
+        return None
+    f = (LEADER_DIR / rel).resolve()
+    if LEADER_DIR not in f.parents or not f.is_file() or f.suffix.lower() not in LEADER_TYPES:
+        return None
+    return f
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code: int, body: bytes, ctype: str) -> None:
         self.send_response(code)
@@ -116,7 +151,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0].split("#", 1)[0]
         if path in ("/", "/index.html"):
-            self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            page = PAGE.read_bytes()
+            if leader_ready():  # 本機版：告訴平台研發文管課管理頁改用 /leader/（monday 由 .env 代讀）
+                page = page.replace(b"<head>", b'<head><script>window.CF_LOCAL={leader:"/leader/",monday:' +
+                                    (b"true" if monday_token() else b"false") + b"}</script>", 1)
+            self._send(200, page, "text/html; charset=utf-8")
+        elif path == "/leader":
+            self.send_response(302); self.send_header("Location", "/leader/"); self.end_headers()
+        elif path.startswith("/leader/") and leader_ready():
+            from urllib.parse import unquote
+            f = leader_file(unquote(path[len("/leader/"):]))
+            if not f:
+                return self._send(404, b"Not found", "text/plain")
+            self._send(200, f.read_bytes(), LEADER_TYPES[f.suffix.lower()])
+        elif path == "/api/monday/status":
+            self._json(200, {"monday": bool(monday_token())})
         elif path == "/legacy":
             self._send(200, LEGACY_PAGE.read_bytes(), "text/html; charset=utf-8")
         elif path == "/api/health":
@@ -125,6 +174,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"Not found", "text/plain")
 
     def do_POST(self):
+        if self.path == "/api/monday":
+            return self._monday()
         if self.path != "/api/ai":
             return self._send(404, b"Not found", "text/plain")
         # 只接受本機網頁送來的請求
@@ -154,6 +205,38 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError) as e:
             self._json(400, {"error": f"請求內容有誤：{e}"})
 
+    def _monday(self):
+        """代 Leader View 讀 monday：只接受本機網頁、只允許查詢；token 只在這裡加上，不回傳給網頁。"""
+        origin = self.headers.get("Origin", "")
+        if origin and origin not in (f"http://{HOST}:{PORT}", f"http://localhost:{PORT}"):
+            return self._json(403, {"error_message": "不接受來自其他網站的請求"})
+        if not monday_token():
+            return self._json(503, {"error_message": "本機 .env 沒有 MONDAY_API_TOKEN"})
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self._json(415, {"error_message": "只接受 JSON"})
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_BODY:
+            return self._json(413, {"error_message": "請求內容過大或為空"})
+        try:
+            req = json.loads(self.rfile.read(length).decode("utf-8"))
+            query = req.get("query")
+            if not isinstance(query, str) or not readonly_query(query):
+                return self._json(403, {"error_message": "本機代理只允許讀取 monday（不接受 mutation）"})
+            body = json.dumps({"query": query, "variables": req.get("variables") or {}}).encode("utf-8")
+        except (ValueError, json.JSONDecodeError):
+            return self._json(400, {"error_message": "請求內容有誤"})
+        ver = self.headers.get("API-Version") or ""
+        up = urllib.request.Request(MONDAY_API, data=body, method="POST", headers={
+            "Content-Type": "application/json", "Authorization": monday_token(),
+            "API-Version": ver if re.fullmatch(r"\d{4}-\d{2}", ver) else "2024-10"})
+        try:
+            with urllib.request.urlopen(up, timeout=30) as r:
+                self._send(r.status, r.read(), "application/json; charset=utf-8")
+        except urllib.error.HTTPError as e:
+            self._send(e.code, e.read() or b"{}", "application/json; charset=utf-8")
+        except (urllib.error.URLError, TimeoutError) as e:
+            self._json(502, {"error_message": f"連不到 monday：{getattr(e, 'reason', e)}"})
+
     def log_message(self, fmt, *args):  # 只印簡短紀錄，不印請求內容
         sys.stderr.write("%s %s\n" % (self.log_date_time_string(), fmt % args))
 
@@ -162,6 +245,8 @@ if __name__ == "__main__":
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     url = f"http://{HOST}:{PORT}/"
     print(f"AI 平台已啟動：{url}（關閉這個視窗即停止）")
+    if leader_ready():
+        print(f"研發文管課 Leader View：{url}leader/（monday：{'讀 .env 的 MONDAY_API_TOKEN' if monday_token() else '.env 沒有 MONDAY_API_TOKEN，需在網頁貼 token'}）")
     if "--no-browser" not in sys.argv:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

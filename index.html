@@ -1823,8 +1823,11 @@ const UNIT_APPS_DEFAULT = {
 const lsJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
 const okUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^\s"'<>]*)?$/i.test(u);
 let UNIT_APPS = {};
+// 本機版（server.py 啟動、網址 http://127.0.0.1:8765）：server 會注入 window.CF_LOCAL，研發文管課改嵌本機 /leader/，monday 由 .env 代讀
+const CF_LOCAL = window.CF_LOCAL || null;
 function loadUnitApps() {
   const all = Object.assign({}, UNIT_APPS_DEFAULT), ov = lsJ('cf.unitApps', {});
+  if (CF_LOCAL && CF_LOCAL.leader) all.dcc = Object.assign({}, all.dcc, {url: location.origin + CF_LOCAL.leader, local: true});
   for (const k in ov) all[k] = Object.assign({}, UNIT_APPS_DEFAULT[k] || {}, ov[k]);
   UNIT_APPS = {};
   for (const k in all) if (all[k] && okUrl(all[k].url || '')) UNIT_APPS[k] = all[k];
@@ -1864,7 +1867,7 @@ P.unit = (id) => {
   if (!a) return `<div class="crumb">營運地圖</div><h2>這個單位還沒有設定管理頁</h2><p class="sub">研發文管課可在「設定與資料 › 單位管理頁」設定網址。</p><div class="acts"><button class="btn pri" onclick="go('map')">回 3D 營運地圖</button></div>`;
   const u = M3.units().find(x => x.id === id), dn = u ? M3.DNAME[u.d] : '', n = unitName(id);
   const tabs = (a.views || []).length ? `<div class="tabs ua-tabs">${a.views.map((w, i) => `<button data-v="${w[0]}" class="${i ? '' : 'on'}" onclick="uaView('${id}','${w[0]}')">${w[1]}</button>`).join('')}</div>` : '';
-  return `<div class="unit-app"><div class="ua-bar"><div><div class="crumb"><a href="#/map">3D 營運地圖</a> › ${dn} › ${n}</div><h2 style="margin:0">${n}・管理狀態</h2><div class="small muted">${a.t || ''}${a.t ? '・' : ''}第一次開啟需在下方頁面輸入 monday token（存在本機瀏覽器）</div></div>
+  return `<div class="unit-app"><div class="ua-bar"><div><div class="crumb"><a href="#/map">3D 營運地圖</a> › ${dn} › ${n}</div><h2 style="margin:0">${n}・管理狀態</h2><div class="small muted">${a.t || ''}${a.t ? '・' : ''}${a.local ? (CF_LOCAL.monday ? '本機版：monday 由 .env 的 MONDAY_API_TOKEN 代讀，不必輸入 token' : '本機版：.env 沒有 MONDAY_API_TOKEN，請在下方頁面輸入 token') : '第一次開啟需在下方頁面輸入 monday token（存在本機瀏覽器）'}</div></div>
     <div class="acts" style="margin:0"><button class="btn" onclick="go('map')">← 回 3D 營運地圖</button>${u ? `<button class="btn" onclick="go('dept/${u.d}')">${dn}頁</button>` : ''}<a class="btn pri" href="${a.url}" target="_blank" rel="noopener">另開視窗 ↗</a></div></div>
     <div class="ua-live" id="uaLive" data-u="${id}">${unitLiveHtml(id)}</div>${tabs}
     <iframe class="ua-frame" id="uaFrame" src="${a.url}" title="${n} 管理狀態" loading="lazy" referrerpolicy="strict-origin"></iframe></div>`;
