@@ -541,23 +541,25 @@ const STRAT = [
   {ax:'S4 SSS 產品創新', id:'S4-01', n:'回收料使用率提升', own:'研發中心', goal:'45.4%', act:'41.0%', ms:['done','done','todo','todo'], l:'y', note:''}
 ];
 const LEAD = {rfq:[42,45,40,48,52,50,47,55,58,54,60,63], quote:[30,33,29,35,37,36,34,39,41,38,43,45], order:[12,14,11,15,15,14,13,16,15,14,16,15]};
+// 經營痛點：範圍為商品營運處（BD、BDA、PM、開發）；n＝平台顯示名稱（依內容整理），t＝總經理原文
+const PAIN_SCOPE = '商品營運處';
 const PAIN = [
   {role:'BD', items:[
-    {k:1,t:'需求的資訊蒐集與紀錄管理不容易',nat:'系統',ind:[['需求退單率','18%','y']]},
-    {k:2,t:'無法收斂成題目，需求變成「變形蟲」',nat:'流程',ind:[['需求改善另啟新案比例','21%','y'],['需求變更（T8）','第二階段','p2']]},
-    {k:3,t:'無法判斷可行性，也無法說服銷售',nat:'回饋',ind:[['RD1~2 前端開發超時','1 件','y'],['開發案轉訂單率','34%（趨勢）','n']]}]},
+    {k:1,n:'需求資訊難以集中管理',t:'需求的資訊蒐集與紀錄管理不容易',nat:'系統',ind:[['需求退單率','18%','y']]},
+    {k:2,n:'需求無法收斂、範圍反覆變動',t:'無法收斂成題目，需求變成「變形蟲」',nat:'流程',ind:[['需求改善另啟新案比例','21%','y'],['需求變更（T8）','第二階段','p2']]},
+    {k:3,n:'前端可行性判斷不足',t:'無法判斷可行性，也無法說服銷售',nat:'回饋',ind:[['RD1~2 前端開發超時','1 件','y'],['開發案轉訂單率','34%（趨勢）','n']]}]},
   {role:'BDA', items:[
-    {k:4,t:'與 BD 工作重疊，另多了開單行政',nat:'權責',ind:[['BD／BDA 負荷分開','待 BDA 名單','n']]},
-    {k:5,t:'資訊不對稱，跨單位時容易碰壁',nat:'權責',ind:[['跨單位交接停留','平均 2.6 天','y'],['未接手（T3）','第二階段','p2']]},
-    {k:6,t:'工廠段訂單進度與工廠管理沒有涵蓋',nat:'範圍',ind:[['訂單到出貨 OS01～05','EPICOR 未接入','n']]}]},
+    {k:4,n:'BD／BDA 分工重疊',t:'與 BD 工作重疊，另多了開單行政',nat:'權責',ind:[['BD／BDA 負荷分開','待 BDA 名單','n']]},
+    {k:5,n:'跨單位資訊斷層',t:'資訊不對稱，跨單位時容易碰壁',nat:'權責',ind:[['跨單位交接停留','平均 2.6 天','y'],['未接手（T3）','第二階段','p2']]},
+    {k:6,n:'工廠段訂單進度不透明',t:'工廠段訂單進度與工廠管理沒有涵蓋',nat:'範圍',ind:[['訂單到出貨 OS01～05','EPICOR 未接入','n']]}]},
   {role:'PM', items:[
-    {k:7,t:'收到的需求有「變形蟲」狀況',nat:'流程',ind:[['需求退單率','18%','y'],['需求變更（T8）','第二階段','p2']]},
-    {k:8,t:'方案趕不上時程或成本，無法要求開發追上',nat:'權責',ind:[['偏離決策 DP-DI-04（本月）','4 件，逾時 1','r']]},
-    {k:9,t:'專案與成本管理沒有系統串接',nat:'系統',ind:[['RD6 成本分析超時','0 件','g'],['方案 vs 目標成本','欄位未建立','n']]}]},
+    {k:7,n:'接收的需求範圍不穩定',t:'收到的需求有「變形蟲」狀況',nat:'流程',ind:[['需求退單率','18%','y'],['需求變更（T8）','第二階段','p2']]},
+    {k:8,n:'方案偏離時程與成本、缺乏約束力',t:'方案趕不上時程或成本，無法要求開發追上',nat:'權責',ind:[['偏離決策 DP-DI-04（本月）','4 件，逾時 1','r']]},
+    {k:9,n:'專案與成本系統未串接',t:'專案與成本管理沒有系統串接',nat:'系統',ind:[['RD6 成本分析超時','0 件','g'],['方案 vs 目標成本','欄位未建立','n']]}]},
   {role:'開發', items:[
-    {k:10,t:'說不清對應哪個市場需求，階段目標不清',nat:'流程',ind:[['開發單關鍵欄位完整率','88%','r']]},
-    {k:11,t:'方案橫跨功能、規格、製造，細節易疏忽',nat:'檢核',ind:[['測試一次合格率','86%','y'],['打樣一次承認率','88%','g']]},
-    {k:12,t:'舉一反三依賴個人，否則會重工',nat:'知識',ind:[['量產後設計修正（ECR）','7 件／月','y']]}]}
+    {k:10,n:'開發目標與市場需求脫節',t:'說不清對應哪個市場需求，階段目標不清',nat:'流程',ind:[['開發單關鍵欄位完整率','88%','r']]},
+    {k:11,n:'跨領域細節容易遺漏',t:'方案橫跨功能、規格、製造，細節易疏忽',nat:'檢核',ind:[['測試一次合格率','86%','y'],['打樣一次承認率','88%','g']]},
+    {k:12,n:'經驗傳承依賴個人',t:'舉一反三依賴個人，否則會重工',nat:'知識',ind:[['量產後設計修正（ECR）','7 件／月','y']]}]}
 ];
 // 資料健康：n 連結名稱、id 看板 ID／檔案、src 來源系統、f 頻率、at 最後更新、l 狀態燈、note 說明
 // conn 資料連線：live 已連線（真實資料）、demo 示意資料（尚未連線）、none 未接入；dcc 依本機 monday 代讀或即時摘要判斷
@@ -857,7 +859,7 @@ P.home = () => {
   const st = [
     {n: '策略重點項目', v: '5 項', pre: 1, l: 'r', f: `${light('r', '1 紅')}${light('y', '2 黃')}${light('n', '1 灰')}`, r: 'strategy'},
     {n: '決策後續行動如期完成率', v: '83%', l: 'y', f: `${light('y')}<span class="muted">門檻 ≥85% 綠</span>`, r: 'decisions'},
-    {n: '經營痛點（12 項）', v: '2 紅・6 黃', l: 'r', f: `${light('n', '4 項第二階段接入')}`, r: 'pain'},
+    {n: '商品營運處經營痛點（12 項）', v: '2 紅・6 黃', l: 'r', f: `${light('n', '4 項第二階段接入')}`, r: 'pain'},
     {n: '開發案轉訂單率（領先）', v: '34%', l: 'n', f: `<span class="muted">只看趨勢，不給燈號</span>`, r: 'leading', sp: KPI.curt[7].t}
   ];
   const stile = x => `<div class="card kpi hk bar-l ${x.l === 'n' ? '' : x.l}${lk(x.r)}"><div class="lab">${x.n}</div><div class="val">${x.v}${x.pre ? ' <span class="pill pre">預填</span>' : ''}</div><div class="foot">${x.f}</div>${x.sp ? `<div class="spk">${spark(x.sp, 220, 34)}</div>` : ''}</div>`;
@@ -1039,12 +1041,12 @@ P.capacity = () => (capRefresh(), `<div class="crumb">商品營運處 › 人力
    ${LIVE.cap.map(x => `<tr><td>${x.u}<div class="small muted">${x.d}</div></td><td class="num">${x.inn}</td><td class="num">${x.assigned}</td><td class="num">${x.people}</td><td class="num">${x.std}</td><td class="num">${x.load ?? '—'}%</td><td class="num">${x.over_people}</td><td class="num">${x.pending || '—'}</td><td class="num">${x.skipped || '—'}</td><td class="small"><a href="#/standards/all" onclick="event.preventDefault();stdEdit(${CAP_SEQ[x.u]})">${x.code}</a>${x.note ? '；' + x.note : ''}</td></tr>`).join('')}</table>
    <p class="small muted">個人超標＝個人在手 > 每人標準 × 1.2（L1）的人數；只顯示人數，不列姓名（個人明細只給部主管，FR-130）。待啟案＝任務狀態「尚未啟案」，作為未來 4 週預估。未計入＝疑似 monday 狀態未更新（預計結束逾期 > 60 工作天，或開發案／設計申請被標為疑似未更新）。點參數代碼可直接提出修正。</p></div>` : ''}`);
 
-P.pain = () => `<div class="crumb">集團 › 經營痛點</div><h2>經營痛點監控（F22）</h2>
-  <p class="sub">依總經理整理的順序 BD → BDA → PM → 開發，12 項重要性相同、不排優先順序。每項燈號取所屬指標最嚴重者；資料未接入或第二階段的指標顯示灰色，不當作綠燈。</p>
+P.pain = () => `<div class="crumb">商品營運處 › 經營痛點</div><h2>商品營運處經營痛點監控（F22） <span class="pill" style="background:#eaf1fb;color:#1f5fae">範圍：商品營運處</span></h2>
+  <p class="sub">總經理針對<b>商品營運處</b>（BD、BDA、PM、開發）整理的 12 項痛點，不是全集團的痛點。依 BD → BDA → PM → 開發排列，12 項重要性相同、不排優先順序。項目名稱依內容整理，點開可看總經理原文。每項燈號取所屬指標最嚴重者；資料未接入或第二階段的指標顯示灰色，不當作綠燈。</p>
   <div class="grid g4">${PAIN.map(col => `<div class="pain-col"><h4><span>${col.role}</span></h4>${col.items.map(it => {
     const ls = it.ind.map(i => i[2]).filter(x => 'gyr'.includes(x));
     const worst = ls.includes('r') ? 'r' : ls.includes('y') ? 'y' : ls.includes('g') ? 'g' : 'n';
-    return `<div class="card pain click bar-l ${worst}" onclick="painDrawer(${it.k})"><div class="small muted">#${it.k}・${it.nat}</div><div class="t">${it.t}</div>
+    return `<div class="card pain click bar-l ${worst}" onclick="painDrawer(${it.k})"><div class="small muted">#${it.k}・${it.nat}</div><div class="t">${it.n}</div>
       ${it.ind.map(i => `<div class="ind"><span>${i[0]}</span><span>${i[2] === 'p2' ? '<span class="pill p2">第二階段</span>' : `<span class="num">${i[1]}</span> ${light(i[2], '')}`}</span></div>`).join('')}</div>`;
   }).join('')}</div>`).join('')}</div>`;
 
@@ -1055,7 +1057,7 @@ function painDrawer(k) {
   else if (k === 8) body = `<h3>本月 DP-DI-04 偏離決策</h3><table><tr><th>決策</th><th>層級</th><th>狀態</th></tr>${DECISIONS.filter(d => d.dp === 'DP-DI-04').map(d => `<tr class="click" onclick="go('decision/${d.id}');closeAll()"><td>${d.t}</td><td>${d.lv}</td><td>${light(d.l, d.st)}</td></tr>`).join('')}<tr><td>示-D2611-031 方案時程偏離 12 天</td><td>處長</td><td>${light('y', '待決策')}</td></tr><tr><td>示-D2611-008 成本超出 4%</td><td>部主管</td><td>${light('g', '已決：調整方案')}</td></tr><tr><td>示-D2610-033 時程偏離 6 天</td><td>部主管</td><td>${light('g', '已決：加派資源')}</td></tr></table>`;
   else if (k === 10) body = `<h3>欄位缺漏分布（本月 41 張開發單）</h3><table><tr><th>欄位</th><th class="num">缺漏張數</th></tr>${[['訂單年量',3],['市場區域',1],['預計需求日期_BD',1],['客戶代號',0],['產品分類',0],['需求項目',0]].map(r => `<tr><td>${r[0]}</td><td class="num">${r[1]}</td></tr>`).join('')}</table><div class="note">「目標價／目標成本」「市場需求說明／階段目標」尚未建欄位（PRD Q18），建立後納入計算。</div>`;
   else body = `<div class="note">原型只示範 #1、#7、#8、#10 的明細。其他項目點進來同樣會列出對應指標的案件清單。</div>`;
-  openDrawer(`<div class="small muted">${it.role}・#${it.k}・${it.nat}</div><h2>${it.t}</h2>${body}`);
+  openDrawer(`<div class="small muted">${PAIN_SCOPE}・${it.role}・#${it.k}・${it.nat}</div><h2>${it.n}</h2><div class="note" style="margin:0 0 10px"><b>總經理原文</b>：${it.t}</div>${body}`);
 }
 
 let FLOWTAB = 'rd';
@@ -2445,7 +2447,7 @@ const PAGE_HELP = {
   org: '組織流程地圖：三條泳道（市場與品牌、核心價值鏈、集團支援與治理）顯示各單位燈號與彼此的流向，卡關的路段標紅。點單位看指標、未結問題與決策點；點上方黑條看董事長、總經理（兼處長）的待決策。商品營運處是第一階段，其他單位是第二階段示意。',
   division: '商品營運處駕駛艙：各部燈號取 KPI、案件、風險三者最嚴重者，並寫出原因與件數。往下看跨部交接卡點 Top 5、風險熱圖、品質、人力負荷與待處級決策；點部門卡片進入部級頁。',
   dept: '部級頁：本部 KPI（含近 12 個月趨勢）、進行中案件依燈號排序（紅燈會寫原因）、各課負荷，以及本部風險與待決策。直屬單位（專案管理課、研發文管課、市場調研小組）與研發中心（材料研發課、機構研發課）先看單位總覽，點單位再看該單位自己的 KPI、案件、負荷與風險；部燈號取底下各單位最嚴重者。',
-  pain: '經營痛點：總經理提出的 12 項痛點，依 BD、BDA、PM、開發分組，每項對應到可以量測的指標與目前燈號；點一項看指標說明。',
+  pain: '經營痛點：總經理針對商品營運處提出的 12 項痛點（不是全集團），依 BD、BDA、PM、開發分組，項目名稱依內容整理、點開可看原文，每項對應到可以量測的指標與目前燈號；點一項看指標說明。',
   flow: '流程串接：研發流程 NP01～NP15 共 15 站，前段（客戶下單前）8 站、後段（客戶確認下單後）7 站。站點顏色依「平均停留 ÷ 標準天數」：達 80% 黃、超過 100% 紅。點站點看卡在那一站的案件。',
   decisions: '決策：依時限排序的決策清單，超過時限會自動升級上一層（部主管 2、處級 3、總經理 5 個工作天；處級由總經理兼任處長裁示）。點一筆看事實、選項、建議與升級紀錄，並在明細頁裁示。',
   decision: '決策明細：這件決策的事實、可選方案、建議與升級紀錄；有權限的人在這裡裁示，核准後的後續行動會被追蹤到結案。',
@@ -2500,7 +2502,7 @@ function aiCtx() {
   c.風險 = RISKS.map(r => ({編號: r.id, 事項: r.t, 單位: r.u, 衝擊: r.i, 可能性: r.p, 燈號: L(r.l), 來源: r.src, 負責: r.own, 期限: r.due, 對策: r.act}));
   c.人力負荷 = CAP.map(x => ({課: x.u, 部: x.d, 負荷率: x.load + '%', 在手: x.inn}));
   c.策略執行 = STRAT.map(s => ({主軸: s.ax, 編號: s.id, 項目: s.n, 負責: s.own, 目標: s.goal, 實際: s.act, 燈號: L(s.l), 備註: s.note}));
-  c.經營痛點 = PAIN.flatMap(g => g.items.map(i => ({角色: g.role, 編號: i.k, 痛點: i.t, 性質: i.nat, 指標: i.ind.map(z => `${z[0]}：${z[1]}`)})));
+  c.經營痛點 = PAIN.flatMap(g => g.items.map(i => ({範圍: PAIN_SCOPE, 角色: g.role, 編號: i.k, 痛點: i.n, 總經理原文: i.t, 性質: i.nat, 指標: i.ind.map(z => `${z[0]}：${z[1]}`)})));
   c.資料健康 = healthRows().map(h => ({連結: h.n, 來源系統: h.src, 頻率: h.f, 最後更新: h.at, 資料連線: CONN_LBL[h.conn][0], 燈號: L(h.l), 備註: h.note}));
   c.指標參數 = STD_ALL.map(r => `${r[1]}｜${r[3]}｜${r[4]}｜目前設定 ${stdCur(r)}｜${stdState(r)[1]}`);
   if (AI_TOP.includes(ROLE)) {
