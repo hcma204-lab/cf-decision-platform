@@ -228,6 +228,9 @@ main.full{padding:0}
 .m3 .sheet.open{transform:none}
 @media (max-width:760px){.m3 .sheet{left:50%;right:auto;top:auto;bottom:0;transform:translate(-50%,105%);width:100%;max-height:72%;border-radius:16px 16px 0 0}.m3 .sheet.open{transform:translate(-50%,0)}}
 .m3.focus .lbs .lb:not(.fo){opacity:.12;pointer-events:none}
+.m3.v1:not(.focus) .lbs .lb.out{opacity:.15}
+.m3 .lb.bn.sm{font-size:11px;padding:2px 7px}
+.m3 .p2b.ph3{background:#efe9fb;color:#5b46a8}.m3 .p2b.ph4{background:#e6f3ea;color:#2f6e42}.m3 .p2b.ph0{background:#eeeeee;color:#777}
 .m3 .sheet h3{margin:2px 0 8px;font-size:17px;display:flex;gap:8px;align-items:center}
 .m3 .sheet .sx{float:right;padding:3px 9px;box-shadow:none;background:#eeecf4}
 .m3 .row2{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}
@@ -1690,7 +1693,17 @@ const ORG_MX = [
 ];
 const OLV = {L1: '董事長', L2: '總經理', L3: '處長'};
 const OSTN = ['待訪談', '已訪談・待確認', '主管已確認'];
-const oById = id => ORG_U.find(u => u.id === id);
+// 3D 地圖專用：台灣製造處內與 RD8～10 相關的部門（部門名稱待確認）、空運
+const MAP_U = [
+ {id:'twie',name:'IE生技',head:'窗簾台灣製造處',risk:'g',kpi:'RD8～10 參與',kpis:[],issues:[],decs:[],sub:'窗簾台灣製造處'},
+ {id:'twqa',name:'品質',head:'窗簾台灣製造處',risk:'g',kpi:'RD9～10 參與',kpis:[],issues:[],decs:[],sub:'窗簾台灣製造處'},
+ {id:'twmf',name:'生產製造',head:'窗簾台灣製造處',risk:'g',kpi:'RD10 試量產',kpis:[],issues:[],decs:[],sub:'窗簾台灣製造處'},
+ {id:'air',name:'出貨／空運',head:'海外管理室',risk:'g',kpi:'急件空運',kpis:[['改空運金額（本月）','3.8 萬美元','≤5 萬美元','g']],issues:['美西港口壅塞時，急件改空運'],decs:[]},
+];
+const oById = id => ORG_U.find(u => u.id === id) || MAP_U.find(u => u.id === id);
+// 各單位接入階段（2026-12-18 使用者定案）：一＝商品營運處；二＝前端市場銷售與訂單；三＝製造端工廠與海空運；四＝財務；其餘待定
+const PHASE = {pm:1, rd:1, na:2, rg:2, fy:2, od:2, cust:2, vn:3, tw:3, cn:3, hv:3, sh:3, air:3, twie:3, twqa:3, twmf:3, fin:4};
+const phaseLbl = id => PHASE[id] ? `第${'一二三四'[PHASE[id] - 1]}階段` : '階段待定';
 const O_LANES = [{y: 40, h: 200, t: '市場與品牌'}, {y: 250, h: 300, t: '核心價值鏈'}, {y: 560, h: 180, t: '集團支援與治理'}];
 const O_NW = 170, O_NH = 60;
 const O_XY = {na: [200, 110], rg: [420, 110], fy: [640, 110], pm: [300, 300], rd: [300, 440], od: [540, 300], vn: [790, 262], tw: [790, 332], cn: [790, 402], hv: [790, 472], sh: [1020, 300], cust: [1215, 300],
@@ -1739,7 +1752,7 @@ function orgSvg() {
   return h;
 }
 P.org = () => `<div class="crumb">集團 › 組織流程地圖</div><h2>組織流程地圖</h2>
-  <p class="sub">第一階段（v1）只接入商品營運處（藍框）；其他單位沿用集團數位平台原型 v0.1 的範例內容，第二階段才接入。點任一單位看主管、關鍵指標、未結問題與決策點；點上方黑條看待決策。</p>
+  <p class="sub">第一階段（v1）只接入商品營運處（藍框）；其他單位沿用集團數位平台原型 v0.1 的範例內容，依階段接入：第二階段前端市場銷售與訂單、第三階段製造端工廠與海空運、第四階段財務，其餘待定。點任一單位看主管、關鍵指標、未結問題與決策點；點上方黑條看待決策。</p>
   <div class="om"><div class="oscroll"><svg id="omap" viewBox="0 0 1400 760" role="img" aria-label="集團組織流程地圖">${orgSvg()}</svg></div><div class="opanel" id="opanel"></div>
   <div class="olegend"><span>${light('g')}</span><span>${light('y', '注意（單位內處理）')}</span><span>${light('r', '異常（需上層決策）')}</span>
     <span>流動虛線＝主要工作流・紅色線＝流程卡關・紅圈數字＝未結問題</span><span style="margin-left:auto"><span class="pill" style="background:#eaf1fb;color:#1f5fae">藍框＝第一階段已接入</span></span></div></div>`;
@@ -1749,7 +1762,7 @@ function orgSelect(id) {
   const u = oById(id); if (!u) return;
   document.querySelectorAll('#omap .node').forEach(n => n.classList.toggle('sel', n.dataset.id === id));
   const mx = ORG_MX.filter(m => m[0] === id), v1 = O_V1.includes(id);
-  orgPanel(`<h4>${u.name} ${light(u.risk)}</h4><div class="osub">主管：${u.head}　${v1 ? '<span class="pill" style="background:#eaf1fb;color:#1f5fae">第一階段 v1 已接入</span>' : '<span class="pill p2">第二階段接入</span>'}</div>
+  orgPanel(`<h4>${u.name} ${light(u.risk)}</h4><div class="osub">主管：${u.head}　${v1 ? '<span class="pill" style="background:#eaf1fb;color:#1f5fae">第一階段 v1 已接入</span>' : `<span class="pill p2">${phaseLbl(u.id)}接入</span>`}</div>
     ${id === 'rd' ? '<div class="note" style="margin-top:0">研發中心屬商品營運處；v1 基層流程尚未建立，平台顯示資料不足。</div>' : ''}
     <h5>關鍵指標</h5>${u.kpis.map(k => `<div class="orow"><span>${light(k[3], '')} ${k[0]}</span><b>${k[1]} <span class="muted small" style="font-weight:400">／${k[2]}</span></b></div>`).join('')}
     <h5>未結問題（${u.issues.length}）</h5>${u.issues.length ? `<ul>${u.issues.map(i => `<li>${i}</li>`).join('')}</ul>` : '<p class="muted small" style="margin:0">無</p>'}
@@ -1799,13 +1812,13 @@ const M3 = (() => {
   ];
   const ZONES = {curt:[-98,-52], dev:[-48,-6], bd:[-2,38], di:[42,98]}, Z0 = -66, Z1 = -12;
   // 交接串聯：各站對應單位 → 站點（依站點「對應單位」欄自動產生，第三欄 1＝對應單位引導線）
-  // IE生技、品質屬製造處，地圖上沒有獨立建築，連到窗簾台灣製造處（2026-12-18 使用者確認）
+  // IE生技、品質、生產製造：從窗簾台灣製造處拆出的部門（2026-12-18 使用者要求拆出看關聯）
   const OWN_KEYS = {'窗簾營運部': ['u:s1', 'u:s2', 'u:s3'], '專案管理課': ['u:pm'], '研發文管課': ['u:dcc'], '窗簾開發部': ['u:d1', 'u:d2', 'u:d3'],
-    '包裝': ['u:pk'], 'IE生技': ['o:tw'], '品質': ['o:tw'], '製造處（下游）': ['o:tw']};
+    '包裝': ['u:pk'], 'IE生技': ['o:twie'], '品質': ['o:twqa'], '製造處（下游）': ['o:twmf']};
   const OWN_ARCS = STATIONS.flatMap(s => [...new Set(s.o.split('、').flatMap(o => OWN_KEYS[o.trim()] || []))].map(k => [k, s.c, null, 1]));
   const ARCS = [...OWN_ARCS, ['NP08','o:cust'],['NP15','o:od','y'],
     ['o:na','NP01','g'],['o:rg','NP01','g'],['o:fy','NP01','y'],['o:od','o:vn','r'],['o:od','o:tw','g'],['o:od','o:cn','g'],['o:od','o:hv','g'],
-    ['o:vn','o:sh','r'],['o:tw','o:sh','g'],['o:cn','o:sh','g'],['o:hv','o:sh','y'],['o:sh','o:cust','y'],['o:gm','o:od','y']];
+    ['o:vn','o:sh','r'],['o:tw','o:sh','g'],['o:cn','o:sh','g'],['o:hv','o:sh','y'],['o:sh','o:cust','y'],['o:tw','o:air','g'],['o:air','o:cust','g'],['o:gm','o:od','y']];
   const RISK_AT = {'RK-031':'d1','RK-028':'s1','RK-025':'bom','RK-022':'s2','RK-019':'pk'};
   const DEC_AT = {'DR-1214-01':'pm','DR-1212-02':'s1','DR-1211-03':'d2','DR-1205-05':'pk'};
   const N4 = [[0,-1],[1,0],[0,1],[-1,0]];
@@ -1925,23 +1938,35 @@ const M3 = (() => {
     flat(-10, -132, 250, 30, '#ebe6dc', {y: .02});
     flat(-140, -45, 34, 112, '#e6ecf7', {y: .02});
     flat(15, 52, 240, 40, '#efe9dc', {y: .02});
-    decal(-155, -98, '市場與品牌', 4, null, {sub: '第二階段接入'});
-    decal(-133, -143.5, '集團支援與治理', 4, null, {sub: '第二階段接入'});
+    decal(-155, -98, '市場與品牌', 4, null, {sub: '第二階段：前端市場銷售'});
+    decal(-133, -143.5, '集團支援與治理', 4, null, {sub: '財務第四階段・其餘階段待定'});
     decal(-103, 36, '核心價值鏈：訂單・製造・出貨', 4, 'n', {sub: LIVE.erp ? '訂單到出貨：ERP 銷售訂單每小時同步（生產段待 ERP 開放）' : '訂單到出貨：ERP 銷售訂單需從本機平台開啟'});
-    const obld = (id, x, z, w, d, h, col) => { const u = oById(id), key = 'o:' + id; OPOS[id] = [x, h, z];
-      box(x, z, w, d, h, col, {win: true, key});
-      BXS.push({x, z, y: h + 1.3, sphere: true, r: 1.3, col: SC[u.risk], w: 2.6, d: 2.6, h: 2.6, noShadow: true});
-      lab(x, h + 4.5, z, `${light(u.risk, '')}<b>${u.name}</b><span class="p2b nm">第二階段</span>`, 'bn', 'base', key); };
+    const obld = (id, x, z, w, d, h, col, o = {}) => { const u = oById(id), key = 'o:' + id; OPOS[id] = [x, h, z];
+      box(x, z, w, d, h, col, {win: !o.small, key});
+      BXS.push({x, z, y: h + 1.3, sphere: true, r: o.small ? .9 : 1.3, col: SC[u.risk], w: 2.6, d: 2.6, h: 2.6, noShadow: true, key});
+      lab(x, h + (o.small ? 3.2 : 4.5), z, `${light(u.risk, '')}<b>${u.name}</b>${o.small ? '' : `<span class="p2b nm ph${PHASE[id] || 0}">${phaseLbl(id)}</span>`}`, o.small ? 'bn sm' : 'bn', 'base', key); };
     [['na', -80], ['rg', -45], ['fy', -10]].forEach(([id, z]) => obld(id, -140, z, 22, 18, 12, '#b9cdf0'));
     [['fin', -110], ['esg', -74], ['ci', -38], ['gm', 38], ['au', 74]].forEach(([id, x]) => obld(id, x, -132, 24, 16, 11, '#b8d8c4'));
     box(0, -132, 22, 18, 30, '#7d8aa6', {win: true, key: 'z:hq'}); box(0, -132, 10, 8, 4, '#6a7792', {y: 30, key: 'z:hq'});
     lab(0, 38, -132, `<b>董事長・總經理</b><span class="bdg">待決策 ${ORG_DEC.length}</span>`, 'bn', 'base', 'z:hq');
     obld('od', -78, 50, 20, 14, 9, '#efd9a6');
     [['vn', -40], ['tw', -5], ['cn', 30], ['hv', 65]].forEach(([id, x]) => { obld(id, x, 54, 26, 16, 10, id === 'hv' ? '#d9b3c9' : '#b9acd9'); box(x + 9, 49, 2.6, 2.6, 7, '#9b8fbf', {y: 10, key: 'o:' + id}); });
+    // 窗簾台灣製造處內與研發流程相關的部門
+    [['twie', -18], ['twqa', -5], ['twmf', 8]].forEach(([id, x]) => obld(id, x, 70, 9, 6, 4, '#cfc6ea', {small: true}));
+    flat(-5, 70, 40, 10, '#b9acd9', {y: .05, alpha: .35});
     obld('sh', 108, 60, 16, 12, 7, '#9fc3d6');
+    // 空運：跑道、飛機、塔台
+    flat(146, 50, 12, 52, '#8e939c', {y: .04, key: 'o:air'});
+    for (let zz = 28; zz <= 72; zz += 8) flat(146, zz, .8, 4, '#f4f4f4', {y: .08});
+    box(146, 50, 3, 15, 2.8, '#f1f3f6', {y: .6, key: 'o:air', top: '#ffffff'});
+    box(146, 51, 17, 3.2, .5, '#dfe3ea', {y: 1.6, key: 'o:air', noShadow: true});
+    box(146, 43.5, 7, 1.6, .4, '#dfe3ea', {y: 3, key: 'o:air', noShadow: true});
+    box(146, 43.3, .5, 2, 3.2, '#5f8fd0', {y: 3, key: 'o:air', noShadow: true});
+    [[-4.5], [4.5]].forEach(([dx]) => box(146 + dx, 52, 1.2, 2, 1.2, '#9aa3b2', {y: .6, key: 'o:air', noShadow: true}));
+    obld('air', 132, 40, 8, 8, 9, '#a9c7e4');
     box(108, 88, 32, 8, 3, '#6f8fa8', {key: 'o:sh'});
     [98, 104, 110, 116].forEach((x, i) => box(x, 88, 5, 5, 2.4, ['#e07a6f', '#6f9fe0', '#e3b84a', '#5fb98b'][i], {y: 3, key: 'o:sh'}));
-    box(128, 76, 1.2, 1.2, 16, '#e08a3a', {noShadow: true}); box(123, 76, 11, 1.2, 1.2, '#e08a3a', {y: 15, noShadow: true});
+    box(128, 76, 1.2, 1.2, 16, '#e08a3a', {noShadow: true, key: 'o:sh'}); box(123, 76, 11, 1.2, 1.2, '#e08a3a', {y: 15, noShadow: true, key: 'o:sh'});
     obld('cust', 20, 112, 24, 18, 13, '#f4c79a');
     lab(0, 16, -40, `<b>商品營運處</b>${light('r')}<span class="p2b">第一階段 v1・點我拉近</span>`, 'bn v1', 'base', 'z:campus', {far: true});
 
@@ -1972,11 +1997,12 @@ const M3 = (() => {
   }
   function drawBox(b) {
     const c = st.ctx;
-    if (b.sphere) { const p = P(b.x, b.y, b.z), r = b.r * st.k; c.fillStyle = b.col; c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fill();
-      c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(p[0] - r * .3, p[1] - r * .3, r * .35, 0, 7); c.fill(); return; }
+    const dim = st.v1 && !st.focus && isOut(b.key) ? .16 : 1;
+    if (b.sphere) { const p = P(b.x, b.y, b.z), r = b.r * st.k; c.globalAlpha = dim; c.fillStyle = b.col; c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(p[0] - r * .3, p[1] - r * .3, r * .35, 0, 7); c.fill(); c.globalAlpha = 1; return; }
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, y1 = b.y + b.h;
     const F = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], B = F.map(q => P(q[0], b.y, q[1])), T = F.map(q => P(q[0], y1, q[1]));
-    c.globalAlpha = b.alpha ?? 1;
+    c.globalAlpha = (b.alpha ?? 1) * dim;
     for (let i = 0; i < 4; i++) {
       const [nx, nz] = N4[i]; if (nx * st.s + nz * st.c <= 1e-4) continue;
       const j = (i + 1) % 4, q = [B[i], B[j], T[j], T[i]];
@@ -2055,7 +2081,7 @@ const M3 = (() => {
       FLS.filter(f => FK.has(f.key)).forEach(drawFlat);
       all.filter(b => FK.has(b.key)).forEach(drawBox);
       ARS.forEach(a => { if (a.own && a.b === st.focus) drawArc(a, true); });
-    } else if (st.show.arcs) ARS.forEach(a => { if (st.show.data || a.l !== 'g') drawArc(a); });
+    } else if (st.show.arcs) ARS.forEach(a => { if ((st.show.data || a.l !== 'g') && !(st.v1 && (isOut(a.a) || isOut(a.b)))) drawArc(a); });
     st.root.classList.toggle('far', st.k < st.home.k * 1.35);
     const gv = st.k < (st.home.k + st.ghome.k) / 2;
     const vis = [], placed = [], fk = st.root.classList.contains('far') ? 1 : 0;
@@ -2096,7 +2122,7 @@ const M3 = (() => {
     if (t === 'u') { const u = unit(id); return `${u.n}（${DNAME[u.d]}）・${LBL[ul(u)]}<br>負荷 ${u.load == null ? '—' : u.load + '%'}・紅燈案件 ${u.red || 0}`; }
     if (t === 'st') { const s = stn(id); return `${s.c} ${s.n}・${LBL[sr(s)]}<br>在站 ${s.inn}・平均 ${s.avg ?? '—'}／標準 ${s.std} 天`; }
     if (t === 'd') return DNAME[id];
-    if (t === 'o') { const u = oById(id); return `${u.name}・${LBL[u.risk]}<br>第二階段接入（範例資料）`; }
+    if (t === 'o') { const u = oById(id); return `${u.name}・${LBL[u.risk]}<br>${u.sub ? u.sub + '內部門・' : ''}${phaseLbl(id)}接入（範例資料）`; }
     if (id === 'hq') return `董事長・總經理<br>待決策 ${ORG_DEC.length} 件（範例）`;
     return {room: '處長室', meet: '會議室', db: '共用資料庫', line: '研發流程線', cust: '北美客戶 A–E', os: '訂單到出貨（資料未接入）', fac: '製造處（下游）'}[id] || '';
   }
@@ -2108,6 +2134,9 @@ const M3 = (() => {
   const row = (a, b) => `<div class="row2"><span>${a}</span><b>${b}</b></div>`;
   const li = (l, t, r, on) => `<div class="li" onclick="${on}">${light(l, '')}<span class="t">${t}</span><span class="small muted">${r}</span></div>`;
   // 下方站點列：按一下只顯示該站對應單位的引導線並看站點明細；再按一次（或按 ✕、營運處全景）恢復
+  // 營運處全景：集團其他單位淡化，只亮顯第一階段範圍（商品營運處）
+  const isOut = k => !!k && (k.startsWith('o:') || k === 'z:hq');
+  function setV1(on) { st.v1 = !!on; st.root.classList.toggle('v1', st.v1); for (const L of LBS) L.el && L.el.classList.toggle('out', isOut(L.key)); }
   function setFocus(c) {
     st.focus = c || null;
     st.FK = st.focus ? new Set(['st:' + c, ...ARCS.filter(a => a[3] && a[1] === c).map(a => a[0])]) : null;
@@ -2145,7 +2174,7 @@ const M3 = (() => {
       const s = stn(id), l = sr(s), cs = CASES.filter(c => c.st.startsWith(id)), own = ARCS.filter(a => a[1] === id && a[0].startsWith('u:')).map(a => unit(a[0].slice(2)).n);
       fly({tx: SPOS[id][0], tz: SPOS[id][1] + 4, k: Math.max(st.k, st.home.k * 2.4)});
       return sheet(`<div class="small muted">${s.c}</div><h3>${s.n} ${light(l, s.nodata ? '無關卡日期' : undefined)}</h3>
-        ${row('對應單位', s.o)}${/IE生技|品質|製造處/.test(s.o) ? '<div class="note" style="margin-top:4px">IE生技、品質、製造處在地圖上連到窗簾台灣製造處。</div>' : ''}
+        ${row('對應單位', s.o)}${/IE生技|品質|製造處/.test(s.o) ? '<div class="note" style="margin-top:4px">IE生技、品質、生產製造是窗簾台灣製造處內的部門（部門名稱待確認）。</div>' : ''}
         ${row('標準天數', s.std + ' 工作天')}${row('在站件數', s.inn + ' 件')}${row('平均停留', s.avg == null ? '—' : s.avg + ' 天（' + (s.avg / s.std).toFixed(2) + '×）')}${row('超時件數', s.ov + ' 件')}
         ${s.nodata ? '<div class="note">monday 沒有本站關卡日期，平台改用 RD 標準天數（預設 20）判斷。</div>' : ''}
         ${cs.length ? `<div class="sec">本站案件（${LIVE.on ? 'monday 真實資料' : '示意資料'}）</div>` + cs.map(c => li(c.l, `${c.id} ${c.nm}`, c.why.join('；') || '—', `stationDrawer('${id}')`)).join('') : ''}
@@ -2156,7 +2185,7 @@ const M3 = (() => {
       const u = oById(id), p = OPOS[id]; if (!u || !p) return;
       fly({tx: p[0], tz: p[2] + 4, k: Math.max(st.k, st.home.k * 1.6)});
       const s8 = stn('NP08');
-      return sheet(`<div class="small muted">主管：${u.head}　<span class="pill p2">第二階段接入・範例資料</span></div><h3>${u.name} ${light(u.risk)}</h3>
+      return sheet(`<div class="small muted">${u.sub ? '所屬：' + u.sub : '主管：' + u.head}　<span class="pill p2">${phaseLbl(id)}接入・範例資料</span></div><h3>${u.name} ${light(u.risk)}</h3>
         ${u.kpis.map(k => row(`${light(k[3], '')} ${k[0]}`, `${k[1]} <span class="small muted" style="font-weight:400">／${k[2]}</span>`)).join('')}
         ${id === 'cust' ? row('RD7 客戶確認在站（v1）', `${s8.inn} 件・${s8.avg}／${s8.std} 天`) : ''}
         ${u.issues.length ? '<div class="sec">未結問題</div>' + u.issues.map(i => `<div class="li"><span class="t">${i}</span></div>`).join('') : ''}
@@ -2172,7 +2201,7 @@ const M3 = (() => {
         <div class="acts"><button class="btn pri" onclick="go('dept/${id}')">進入部級頁</button></div>`);
     }
     const Z = {
-      hq: () => `<h3>董事長・總經理・待決策 ${ORG_DEC.length} 件</h3><div class="small muted" style="margin-bottom:6px">範例內容，第二階段接入</div>${ORG_DEC.map(d => li(d.late ? 'r' : 'y', d.t, `${OLV[d.lv]}・截止 ${d.due}`, `go('org/${d.u}')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('org')">組織流程地圖</button></div>`,
+      hq: () => `<h3>董事長・總經理・待決策 ${ORG_DEC.length} 件</h3><div class="small muted" style="margin-bottom:6px">範例內容，接入階段待定</div>${ORG_DEC.map(d => li(d.late ? 'r' : 'y', d.t, `${OLV[d.lv]}・截止 ${d.due}`, `go('org/${d.u}')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('org')">組織流程地圖</button></div>`,
       room: () => `<h3>處長室（總經理兼）・待處級決策</h3>${DECISIONS.filter(d => d.lv === '處長').map(d => li(d.l, d.t, d.st, `go('decision/${d.id}')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('decisions')">決策清單</button></div>`,
       meet: () => `<h3>會議室</h3><div class="note" style="margin-top:0">週會與決策會議。正式版可列出本週會議要決的事項與上週決議的後續行動。</div><div class="acts"><button class="btn" onclick="go('decisions')">決策清單</button></div>`,
       db: () => `<h3>共用資料庫（研發文管課）</h3>${healthRows().slice(0, 6).map(h => li(h.l, `${h.src}：${h.n}`, `${h.at}・${CONN_LBL[h.conn][0]}`, `go('health')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('health')">資料健康</button></div>`,
@@ -2187,8 +2216,8 @@ const M3 = (() => {
 
   function act(a) {
     const b = st.root.querySelector(`[data-a="${a}"]`);
-    if (a === 'home') { fly({...st.home}); M3.closeSheet(); }
-    if (a === 'group') { fly({...st.ghome}); M3.closeSheet(); }
+    if (a === 'home') { fly({...st.home}); M3.closeSheet(); setV1(true); }
+    if (a === 'group') { fly({...st.ghome}); M3.closeSheet(); setV1(false); }
     if (a === 'pause') { st.paused = !st.paused; b.innerHTML = st.paused ? '▶ 播放' : '❚❚ 暫停'; }
     if (a === 'rot') { st.rot = !st.rot; b.classList.toggle('on', st.rot); }
     if (['data', 'arcs', 'risk'].includes(a)) { st.show[a] = !st.show[a]; b.classList.toggle('on', st.show[a]); }
@@ -2203,7 +2232,7 @@ const M3 = (() => {
         ${lg(`<span class="sg" style="--c:${SC.r}">${light('r', '')}<b>開發二課</b><span class="bdg">紅 6</span></span>`, '課的燈號與紅燈案件數', '左側色條與圖示是課的燈號，「紅 6」＝6 件紅燈案件')}
         ${lg(`<span class="bdg y">黃 1</span>`, '黃燈案件數')}
         ${lg(`<span class="bdg app">↗</span>`, '有部門管理頁', '點課 → 「部門管理狀態」，跳到該課自己的管理頁')}
-        ${lg(`<span class="bn">北美客戶<span class="p2b">第二階段</span></span>`, '第二階段才接入的單位', '目前是範例資料')}
+        ${lg(`<span class="bn">北美客戶<span class="p2b">第二階段</span></span>`, '尚未接入的單位：第二階段前端市場銷售與訂單、第三階段製造端與海空運、第四階段財務', '目前是範例資料')}
         <div class="sec">浮在建築上方的標記</div>
         ${lg(`<span class="ev y">✉!</span><span class="ev r">✉!</span>`, '待決策', '框的顏色是這筆決策的燈號；點它開啟決策')}
         ${lg(`<span class="pn y">▲</span><span class="pn r">■</span>`, '風險', '黃底三角＝黃燈風險，紅底方塊＝紅燈風險；綠燈風險不顯示')}
@@ -2383,7 +2412,7 @@ P.map = () => {
   const chips = STATIONS.map((s, i) => `${i === 0 ? '<span class="grp f">未下單</span>' : ''}${i === 8 ? '<span class="sep"></span><span class="grp b">已下單</span>' : ''}<button data-st="${s.c}" style="--c:${M3.SC[M3.sr(s)]}" data-tip="${s.c} ${s.n}<br>在站 ${s.inn}・停留 ${s.avg ?? '—'}／${s.std} 天"><b>${M3.SHORT[i]}</b><small>${s.inn} 件</small></button>`).join('');
   return `<div class="m3" id="m3"><canvas aria-label="商品營運處 3D 營運地圖"></canvas><div class="lbs"></div>
   <div class="hud glass ttl"><div class="k">商品營運處・RD 新品開發</div><h3>3D 營運地圖</h3>
-    <span class="mp r">紅燈案件 ${LIVE.on ? ((LIVE.lights || {}).r || 0) + '／' + LIVE.n : '11／50'}</span><span class="mp">超時站點 ${red} 站</span>${LIVE.on ? '<span class="mp live">站點・負荷：monday 真實資料</span><span class="mp pre">決策・風險：示意資料</span>' : '<span class="mp pre">示意資料</span>'}<span class="mp">其他單位：第二階段</span></div>
+    <span class="mp r">紅燈案件 ${LIVE.on ? ((LIVE.lights || {}).r || 0) + '／' + LIVE.n : '11／50'}</span><span class="mp">超時站點 ${red} 站</span>${LIVE.on ? '<span class="mp live">站點・負荷：monday 真實資料</span><span class="mp pre">決策・風險：示意資料</span>' : '<span class="mp pre">示意資料</span>'}<span class="mp">其他單位：第二～四階段</span></div>
   <div class="hud glass toast"><span class="lt lt-r"><i></i></span><div><b>決策逾時・DP-DI-04</b><div class="small muted">示-D2610-018 方案時程偏離 13 天，已升級總經理</div></div><span class="small">查看 ›</span><span class="tx" aria-label="關閉">✕</span></div>
   <div class="hud tops"><button class="mb" data-a="list">👥 各課一覽</button><button class="mb" onclick="go('decisions')">✉ 待決策<span class="n">${pend}</span></button><button class="mb dk" onclick="go('division')">◧ 處級駕駛艙</button></div>
   <div class="hud hint">左鍵拖曳平移・右鍵或 Shift 拖曳旋轉・滾輪縮放・點物件看明細</div>
@@ -2467,7 +2496,7 @@ function aiCtx() {
   c.資料健康 = healthRows().map(h => ({連結: h.n, 來源系統: h.src, 頻率: h.f, 最後更新: h.at, 資料連線: CONN_LBL[h.conn][0], 燈號: L(h.l), 備註: h.note}));
   c.指標參數 = STD_ALL.map(r => `${r[1]}｜${r[3]}｜${r[4]}｜目前設定 ${stdCur(r)}｜${stdState(r)[1]}`);
   if (AI_TOP.includes(ROLE)) {
-    c.集團單位 = ORG_U.map(u => ({名稱: u.name, 階段: u.id === 'pm' ? '第一階段 v1（商品營運處）' : '第二階段示意', 燈號: L(u.risk), 摘要: u.kpi,
+    c.集團單位 = ORG_U.map(u => ({名稱: u.name, 階段: u.id === 'pm' ? '第一階段 v1（商品營運處）' : phaseLbl(u.id) + '示意', 燈號: L(u.risk), 摘要: u.kpi,
       指標: u.kpis.map(k => `${k[0]} ${k[1]}（目標 ${k[2]}，${L(k[3])}）`), 未結問題: u.issues, 需上報決策: u.decs}));
     c.集團待決策 = ORG_DEC.map(d => ({裁示層級: OLV[d.lv], 事項: d.t, 單位: oById(d.u).name, 說明: d.m, 截止: d.due}));
   }
