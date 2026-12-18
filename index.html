@@ -780,9 +780,20 @@ function setLeadPer(p, btn) { LEADP = p; segOn(btn); const el = document.getElem
 function devFunnel(opt = {}) {
   const F = LIVE.devf; if (!F) return '';
   const st = F.stages.map(([n, v]) => ({n, v}));
-  const won = st.find(x => x.n === '轉訂單'); if (won) Object.assign(won, {nd: true, tip: `只有 ${won.v} 張回填「正式/預估訂單」；業務在客戶確認後多半沒更新 RD7 狀態，這一步先不算轉換率`});
+  const won = st.find(x => x.n === '轉訂單'); if (won) won.tip = `RD7 回填「正式/預估訂單」的張數。數字偏低主要是業務在客戶確認後沒有更新 RD7，不等於實際成交這麼少`;
   const sent = st.find(x => x.n === '送客戶確認'); if (sent) sent.tip = `另有 ${F.exits['不需提供給客人']} 張不需提供給客人；進行中 ${F.in_progress} 張還沒走到後面的關卡`;
   return funnelChart(st, opt);
+}
+/* 業務維護 RD7 結果的情況：客戶已確認的案子中，有回填轉訂單的比例（只看趨勢，不訂門檻） */
+function devWonRate(F = LIVE.devf) { const c = F.stages[4][1], w = F.stages[5][1]; return {c, w, r: c ? Math.round(w / c * 1000) / 10 : 0}; }
+function devMaint() {
+  const F = LIVE.devf; if (!F) return '';
+  const {c, w, r} = devWonRate(F), l = r < 10 ? 'r' : r < 30 ? 'y' : 'g';
+  return `<div class="lg-read">${light(l, '')}<div><b>業務沒有維護 RD7 結果：客戶已確認 ${c} 張，只有 ${w} 張回填「正式/預估訂單」（${r}%）</b>
+    <div class="small">RD7-客戶確認狀態設計來統計開發需求有沒有轉成訂單；客戶確認後接到單，請業務把狀態改成「正式/預估訂單」。轉換率偏低，主要反映業務沒回填，不代表實際成交這麼少。</div>
+    <table style="margin-top:8px"><tr><th>申請單位</th><th class="r">啟案</th><th class="r">客戶已確認</th><th class="r">回填轉訂單</th><th class="r">回填率</th></tr>
+    ${F.by_unit.map(([u, n, cf, wn]) => { const rr = cf ? Math.round(wn / cf * 1000) / 10 : 0; return `<tr><td>${esc(u)}</td><td class="r num">${n}</td><td class="r num">${cf}</td><td class="r num">${wn}</td><td class="r">${light(cf ? (rr < 10 ? 'r' : rr < 30 ? 'y' : 'g') : 'n', cf ? rr + '%' : '—')}</td></tr>`; }).join('')}</table>
+    <div class="small muted" style="margin-top:4px">回填率＝回填轉訂單 ÷ 客戶已確認。燈號只表示維護情況（預填：10% 以下紅、30% 以下黃），不是成交門檻；近 1～2 個月才確認的案子可能還沒到下單時間。</div></div></div>`;
 }
 function leadHomeView(v, btn) { segOn(btn); for (const el of document.querySelectorAll('[data-lv]')) el.hidden = el.dataset.lv !== v; }
 /* 領先指標「怎麼看」：本月一句話解讀（依數字自動產生）＋可展開的看法說明 */
@@ -847,7 +858,7 @@ P.home = () => {
     <div class="lr"><span>報價 → 接單</span><b class="num">${Math.round(LEAD.order[11] / LEAD.quote[11] * 100)}%</b><span class="dl muted">上月 ${Math.round(LEAD.order[10] / LEAD.quote[10] * 100)}%</span></div></div>
     <div class="lead-c"><div class="fn-head"><span class="small muted">點選切換圖表</span>${seg([['f', '商機漏斗（近 12 個月）'], ...(LIVE.devf ? [['d', '開發案漏斗・真實資料']] : []), ['t', '月趨勢']], 'f', 'leadHomeView')}</div>
       <div data-lv="f">${salesFunnel('12', {w: 960, h: 250})}<div class="small muted">商機漏斗為<b>示意資料</b>（待業務 Excel 或 CRM 提供詢價、報價）。${erpIntakeNote()}</div></div>
-      ${LIVE.devf ? `<div data-lv="d" hidden>${devFunnel({w: 960, h: 250})}<div class="small muted">monday 業務開發需求單，近 12 個月啟案 ${LIVE.devf.total} 張；轉訂單業務多半沒回填，先列資料不足。</div></div>` : ''}
+      ${LIVE.devf ? `<div data-lv="d" hidden>${devFunnel({w: 960, h: 250})}<div class="small muted">monday 業務開發需求單，近 12 個月啟案 ${LIVE.devf.total} 張。${(w => `<b style="color:var(--crit)">客戶已確認 ${w.c} 張，業務只回填 ${w.w} 張轉訂單（${w.r}%）</b>，轉訂單偏低主要是業務沒有維護 RD7。`)(devWonRate())}</div></div>` : ''}
       <div data-lv="t" hidden>${lineChart(ld.map(([n, v, c]) => ({n, v, c})), MONTHS, {unit: ' 件', w: 960, h: 250})}</div></div>
     <div class="lead-g">${leadGuide()}</div></div>
   <div class="zone hz" id="hm-attn"><h3>④ 例外與待我決策</h3><span class="tag">細節追蹤用；上方燈號有紅黃時從這裡找原因</span></div>
@@ -1144,7 +1155,8 @@ P.leading = () => {
   <div class="card" style="margin-top:14px"><div class="fn-head"><h3>開發案轉換漏斗（近 12 個月啟案） ${F ? '<span class="pill cn-live">monday 真實資料</span>' : ''}</h3></div>
     ${F ? `${devFunnel()}
     <div class="fn-exits"><span class="small muted">中途離開：</span>${Object.entries(F.exits).map(([k, v]) => `<span class="pill">${k} ${v}</span>`).join('')}<span class="pill">進行中 ${F.in_progress}</span></div>
-    <div class="small muted" style="margin-top:6px">來源：monday 業務開發需求大表（啟案日、部級簽核日、PM 派工日、RD7 客戶確認狀態）。「轉訂單」只有 ${F.stages[5][1]} 張回填「正式/預估訂單」，請業務在客戶下單後回填，或之後用開發單號對 ERP 料號串接（規則待專案管理課確認）。</div>`
+    <div style="margin-top:10px">${devMaint()}</div>
+    <div class="small muted" style="margin-top:6px">來源：monday 業務開發需求大表（啟案日、部級簽核日、PM 派工日、申請單位、RD7-客戶確認狀態）。轉訂單＝RD7「正式/預估訂單」。</div>`
       : '<div class="note">需從本機平台開啟才會顯示 monday 真實資料。</div>'}</div>
   <div class="grid g2" style="margin-top:14px">
    <div class="card"><h3>月趨勢 <span class="pill pre">示意資料</span></h3>${lineChart([{n:'詢價', v:LEAD.rfq, c:'var(--s1)'},{n:'報價', v:LEAD.quote, c:'var(--s2)'},{n:'接單', v:LEAD.order, c:'var(--s3)'}], MONTHS, {unit:' 件', w:520})}</div>
@@ -2368,7 +2380,7 @@ function aiCtx() {
       客戶動能: E.cust_trend.map(x => `${x.c}${x.top5 ? '（前5大）' : ''} 近4季出貨變化 ${pctTxt(x.pct)}，最後下單 ${x.last_days} 天前`),
       ...(fin ? {在手USD: E.backlog.usd, 在手依出貨月: E.backlog.months, 接單USD近12月: E.intake.slice(-13).map(x => `${x[0]} ${x[1]}`)} : {}),
       逾期訂單前10: O.list.slice(0, 10).map(x => `${x.o}｜客戶 ${x.c}｜逾期 ${x.d} 天｜${x.unp ? '未備貨' : '已開包裝單'}${fin ? '｜USD ' + x.usd : ''}`)}; }
-  if (LIVE.devf) c.開發案漏斗 = {說明: 'monday 業務開發需求單，近 12 個月啟案；轉訂單業務多半沒回填，不算轉換率', 各步: LIVE.devf.stages.map(([n, v]) => `${n} ${v}`), 中途離開: LIVE.devf.exits, 進行中: LIVE.devf.in_progress};
+  if (LIVE.devf) c.開發案漏斗 = {說明: 'monday 業務開發需求單，近 12 個月啟案；轉訂單＝RD7 回填「正式/預估訂單」，數字低主要是業務沒有維護 RD7', 各申請單位_啟案_客戶已確認_回填轉訂單: LIVE.devf.by_unit, 各步: LIVE.devf.stages.map(([n, v]) => `${n} ${v}`), 中途離開: LIVE.devf.exits, 進行中: LIVE.devf.in_progress};
   c.開發案 = CASES.map(x => ({編號: x.id, 名稱: x.nm, 客戶: LIVE.on ? undefined : x.cust, 站點: x.st, 單位: x.unit, 交期: x.due, 燈號: L(x.l), 原因: x.why, 停留天數: x.days, 標準天數: x.std}));
   c.決策 = DECISIONS.filter(d => fin || !finDec(d)).map(d => ({編號: d.id, 決策點: d.dp, 事項: d.t, 裁示層級: d.lv, 時限工作天: d.sla, 剩餘工作天: d.left, 狀態: d.st, 燈號: L(d.l), 事實: fin ? d.facts : noFin(d.facts), 選項: d.opts, 建議: d.rec, 升級紀錄: d.esc}));
   if (!fin && DECISIONS.some(finDec)) c.決策備註 = '另有財務類決策，此身分不可看';
