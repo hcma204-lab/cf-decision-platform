@@ -213,28 +213,31 @@ main.full{padding:0}
 .m3 .ctl{left:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .m3 .reg{right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .m3 .tl{left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:2px;padding:5px 6px;align-items:center;max-width:calc(100% - 300px);overflow-x:auto}
-.m3 .tl button{font:inherit;border:0;background:none;border-radius:8px;padding:3px 6px 2px;text-align:center;font-size:12px;cursor:pointer;border-bottom:3px solid var(--c);min-width:48px}
+.m3 .tl button{white-space:nowrap;font:inherit;border:0;background:none;border-radius:8px;padding:3px 6px 2px;text-align:center;font-size:12px;cursor:pointer;border-bottom:3px solid var(--c);min-width:48px}
 .m3 .tl button small{display:block;font-size:10.5px;color:var(--ink2)}
 .m3 .tl button:hover{background:#f0eef6}
 .m3 .tl button.on{background:#e9e5f7;box-shadow:inset 0 0 0 2px var(--c)}
 .m3 .tl .sep{width:1px;height:30px;background:#cfcade;margin:0 5px;flex:none}
 .m3 .tl .grp{writing-mode:vertical-rl;font-size:10.5px;color:#fff;letter-spacing:2px;padding:4px 2px;flex:none;border-radius:5px;margin-right:2px}
 .m3 .tl .grp.f{background:#5f6f96}.m3 .tl .grp.b{background:#3f8a55}
-.m3 .tl button{min-width:44px}
+.m3 .tl button{min-width:44px;white-space:nowrap}
 .m3 .toast{left:50%;top:12px;transform:translate(-50%,-160%);transition:transform .35s;padding:9px 12px;display:flex;gap:10px;align-items:center;cursor:pointer;max-width:430px;border-left:4px solid var(--crit)}
 .m3 .toast.open{transform:translate(-50%,0)}
 .m3 .toast .tx{color:var(--ink3);padding:0 2px 0 6px}
-.m3 .sheet{left:50%;bottom:0;transform:translate(-50%,105%);width:min(500px,100%);max-height:72%;overflow:auto;border-radius:16px 16px 0 0;padding:14px 18px 18px;transition:transform .3s;z-index:8}
-.m3 .sheet.open{transform:translate(-50%,0)}
+.m3 .sheet{right:14px;top:62px;bottom:84px;transform:translateX(calc(100% + 30px));width:min(480px,calc(100% - 28px));overflow:auto;border-radius:16px;padding:14px 18px 18px;transition:transform .3s;z-index:8}
+.m3 .sheet.open{transform:none}
+@media (max-width:760px){.m3 .sheet{left:50%;right:auto;top:auto;bottom:0;transform:translate(-50%,105%);width:100%;max-height:72%;border-radius:16px 16px 0 0}.m3 .sheet.open{transform:translate(-50%,0)}}
+.m3.focus .lbs .lb:not(.fo){opacity:.12;pointer-events:none}
 .m3 .sheet h3{margin:2px 0 8px;font-size:17px;display:flex;gap:8px;align-items:center}
 .m3 .sheet .sx{float:right;padding:3px 9px;box-shadow:none;background:#eeecf4}
 .m3 .row2{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}
 .m3 .row2 span{color:var(--ink2)}
 .m3 .sec{font-size:11.5px;color:var(--ink2);letter-spacing:1px;margin:12px 0 4px}
 .m3 .lg-r{display:flex;gap:12px;align-items:center;padding:5px 0;border-top:1px solid #f0eef4;font-size:13px}.m3 .lg-s{flex:none;width:158px;display:flex;justify-content:center;align-items:center;gap:4px}.m3 .lg-s .sg,.m3 .lg-s .bn{display:inline-flex}.m3 .lg-n{font-size:12px;color:var(--ink2);margin:6px 0 0;line-height:1.6}
-.m3 .li{display:flex;gap:8px;align-items:center;padding:7px 6px;border-radius:9px;cursor:pointer;font-size:13px}
+.m3 .li{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;padding:7px 6px;border-radius:9px;cursor:pointer;font-size:13px}
 .m3 .li:hover{background:#f3f1f8}
-.m3 .li .t{flex:1}
+.m3 .li .t{flex:1;min-width:60%}
+.m3 .li .t+.small{flex-basis:100%;padding-left:18px}
 .m3 .acts{display:flex;gap:8px;margin-top:12px}
 /* ---------- 組織流程地圖 ---------- */
 .om{position:relative;background:#fff;border-radius:14px;border:1px solid var(--border);overflow:hidden}
@@ -1820,7 +1823,7 @@ const M3 = (() => {
   }
   function P(x, y, z) {
     const X = x - st.tx, Z = z - st.tz, xr = X * st.c - Z * st.s, zr = X * st.s + Z * st.c;
-    return [st.W / 2 + xr * st.k, st.H / 2 + st.offY + (zr * SP - y * CP) * st.k, zr * CP + y * SP];
+    return [st.W / 2 + (st.offX || 0) + xr * st.k, st.H / 2 + st.offY + (zr * SP - y * CP) * st.k, zr * CP + y * SP];
   }
 
   /* ---------- 場景 ---------- */
@@ -2023,16 +2026,18 @@ const M3 = (() => {
     const pts = []; for (let i = 0; i < 32; i++) { const t = i / 32 * Math.PI * 2; pts.push(P(r.x + Math.cos(t) * rad, .3, r.z + Math.sin(t) * rad)); }
     st.ctx.globalAlpha = a; poly(pts, null, r.col, 2.2); st.ctx.globalAlpha = 1;
   }
-  function drawArc(a) {
+  function drawArc(a, hi) {
     const [ax, ay, az] = a.A, [bx, by, bz] = a.B, hp = 6 + Math.hypot(bx - ax, bz - az) * .16, c = st.ctx;
     c.beginPath();
     for (let i = 0; i <= 32; i++) { const t = i / 32, p = P(ax + (bx - ax) * t, ay + (by - ay) * t + 4 * hp * t * (1 - t), az + (bz - az) * t); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }
-    c.strokeStyle = SC[a.l]; c.lineWidth = a.l === 'r' ? 2.6 : 2; c.setLineDash([7, 6]); c.lineDashOffset = -st.t * 22; c.globalAlpha = .9; c.stroke();
+    if (hi) { c.strokeStyle = '#fff'; c.lineWidth = 8; c.globalAlpha = .9; c.stroke(); }
+    c.strokeStyle = SC[a.l]; c.lineWidth = hi ? 4 : a.l === 'r' ? 2.6 : 2; c.setLineDash(hi ? [10, 6] : [7, 6]); c.lineDashOffset = -st.t * 22; c.globalAlpha = .9; c.stroke();
     c.setLineDash([]); c.globalAlpha = 1;
     for (const q of [a.A, a.B]) { const p = P(...q); c.fillStyle = SC[a.l]; c.beginPath(); c.arc(p[0], p[1], 3.2, 0, 7); c.fill(); }
   }
   function draw() {
     const c = st.ctx; c.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+    st.offX = (st.offX || 0) + ((st.offXT || 0) - (st.offX || 0)) * .14;
     c.fillStyle = '#f3eee4'; c.fillRect(0, 0, st.W, st.H);
     st.c = Math.cos(st.yaw); st.s = Math.sin(st.yaw); HITS = [];
     FLS.forEach(drawFlat);
@@ -2044,8 +2049,13 @@ const M3 = (() => {
     RGS.forEach(drawRing);
     all.forEach(b => b._d = P(b.x, b.y + b.h / 2, b.z)[2]);
     all.sort((a, b) => a._d - b._d).forEach(drawBox);
-    if (st.focus) ARS.forEach(a => { if (a.own && a.b === st.focus) drawArc(a); });
-    else if (st.show.arcs) ARS.forEach(a => { if (st.show.data || a.l !== 'g') drawArc(a); });
+    const FK = st.focus ? st.FK : null;
+    if (FK) {
+      c.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); c.fillStyle = 'rgba(243,238,228,.74)'; c.fillRect(0, 0, st.W, st.H);
+      FLS.filter(f => FK.has(f.key)).forEach(drawFlat);
+      all.filter(b => FK.has(b.key)).forEach(drawBox);
+      ARS.forEach(a => { if (a.own && a.b === st.focus) drawArc(a, true); });
+    } else if (st.show.arcs) ARS.forEach(a => { if (st.show.data || a.l !== 'g') drawArc(a); });
     st.root.classList.toggle('far', st.k < st.home.k * 1.35);
     const gv = st.k < (st.home.k + st.ghome.k) / 2;
     const vis = [], placed = [], fk = st.root.classList.contains('far') ? 1 : 0;
@@ -2058,7 +2068,7 @@ const M3 = (() => {
     vis.sort((a, b) => b.pri - a.pri);
     for (const L of vis) {
       const sz = L.sz || (L.sz = []); if (!sz[fk]) { const w = L.el.offsetWidth, h = L.el.offsetHeight; if (w) sz[fk] = [w, h]; }
-      const [w, h] = sz[fk] || [0, 0], x0 = L.p[0] - w / 2, y0 = L.below ? L.p[1] : L.p[1] - h, x1 = x0 + w, y1 = y0 + h, top = L.pri >= 5;
+      const [w, h] = sz[fk] || [0, 0], x0 = L.p[0] - w / 2, y0 = L.below ? L.p[1] : L.p[1] - h, x1 = x0 + w, y1 = y0 + h, top = L.pri >= 5 || !!(FK && FK.has(L.key));
       const show = top || !w || !placed.some(q => x0 < q[2] + 3 && x1 > q[0] - 3 && y0 < q[3] + 2 && y1 > q[1] - 2);
       if (top && w) placed.push([x0, y0, x1, y1]);
       if (L.hid !== !show) { L.el.style.visibility = show ? '' : 'hidden'; L.hid = !show; }
@@ -2093,17 +2103,24 @@ const M3 = (() => {
   function fly(to) { st.anim = {t0: performance.now(), from: {tx: st.tx, tz: st.tz, k: st.k, yaw: st.yaw}, to: {tx: st.tx, tz: st.tz, k: st.k, yaw: st.yaw, ...to}}; }
   const REG = {curt: [-75, -39], dev: [-27, -39], bd: [18, -39], di: [70, -39], line: [0, 12], down: [15, 64], mkt: [-140, -45], sup: [0, -128]};
 
-  function sheet(html) { const el = st.root.querySelector('.sheet'); el.innerHTML = `<button class="mb sx" onclick="M3.closeSheet()" aria-label="關閉">✕</button>` + html; el.classList.add('open'); }
+  function sheet(html) { const el = st.root.querySelector('.sheet'); el.innerHTML = `<button class="mb sx" onclick="M3.closeSheet()" aria-label="關閉">✕</button>` + html; el.classList.add('open'); el.scrollTop = 0;
+    st.offXT = st.W > 760 ? -(el.offsetWidth + 14) / 2 + 70 : 0; }
   const row = (a, b) => `<div class="row2"><span>${a}</span><b>${b}</b></div>`;
   const li = (l, t, r, on) => `<div class="li" onclick="${on}">${light(l, '')}<span class="t">${t}</span><span class="small muted">${r}</span></div>`;
   // 下方站點列：按一下只顯示該站對應單位的引導線並看站點明細；再按一次（或按 ✕、營運處全景）恢復
-  function setFocus(c) { st.focus = c || null; for (const b of st.root.querySelectorAll('.tl [data-st]')) b.classList.toggle('on', b.dataset.st === st.focus); }
+  function setFocus(c) {
+    st.focus = c || null;
+    st.FK = st.focus ? new Set(['st:' + c, ...ARCS.filter(a => a[3] && a[1] === c).map(a => a[0])]) : null;
+    for (const b of st.root.querySelectorAll('.tl [data-st]')) b.classList.toggle('on', b.dataset.st === st.focus);
+    st.root.classList.toggle('focus', !!st.focus);
+    for (const L of LBS) L.el && L.el.classList.toggle('fo', !!(st.FK && st.FK.has(L.key)));
+  }
   function focusSt(c) {
     if (st.focus === c) { setFocus(null); closeSheet(); return; }
     open('st:' + c); setFocus(c);
     const ps = [[SPOS[c][0], SPOS[c][1]], ...ARCS.filter(a => a[3] && a[1] === c).map(a => { const q = a[0].startsWith('u:') ? unit(a[0].slice(2)) : null; return q ? [q.cx, q.cz] : [OPOS[a[0].slice(2)][0], OPOS[a[0].slice(2)][2]]; })];
     const xs = ps.map(q => q[0]), zs = ps.map(q => q[1]), span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + 40;
-    fly({tx: (Math.max(...xs) + Math.min(...xs)) / 2, tz: (Math.max(...zs) + Math.min(...zs)) / 2, k: st.home.k * Math.max(1, Math.min(2.2, 170 / span))});
+    fly({tx: (Math.max(...xs) + Math.min(...xs)) / 2, tz: (Math.max(...zs) + Math.min(...zs)) / 2, k: st.home.k * Math.max(.95, Math.min(2.2, 135 / span))});
   }
   function open(key) {
     if (!key) return;
@@ -2260,7 +2277,7 @@ const M3 = (() => {
     // 圖例不自動彈出（2026-12-18 使用者指示）：需要時點左下「ⓘ 圖例」打開
   }
   function stop() { if (!st) return; cancelAnimationFrame(st.raf); clearTimeout(st.toastT); removeEventListener('resize', st.onResize); st = null; }
-  function closeSheet() { if (st) { st.root.querySelector('.sheet').classList.remove('open'); if (st.focus) setFocus(null); } }
+  function closeSheet() { if (st) { st.root.querySelector('.sheet').classList.remove('open'); st.offXT = 0; if (st.focus) setFocus(null); } }
   return {start, stop, open, act, closeSheet, sr, SC, SHORT, units: () => UN, DNAME};
 })();
 
