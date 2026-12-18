@@ -731,21 +731,23 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
    ===================================================================== */
 /* 左側選單：每個入口只放一件事；同類頁面收進入口，在頁面上方用分頁切換。
    項目格式：[路由, 名稱] 或 [第一頁路由, 入口名稱, [分頁路由...]] */
-const TN = {strategy: '策略執行', pain: '經營痛點', leading: '領先指標', division: '處級駕駛艙', flow: '流程串接', orders: '訂單與交付', capacity: '人力負荷', risks: '風險',
+const TN = {home: '總覽', decisions: '決策', strategy: '策略執行', pain: '經營痛點', leading: '領先指標', division: '處級駕駛艙', flow: '流程串接', orders: '訂單與交付', capacity: '人力負荷', risks: '風險',
   'dept/curt': '窗簾營運部', 'dept/dev': '窗簾開發部', 'dept/bd': '商業設計部', 'dept/rdc': '研發中心', 'dept/di': '直屬單位', org: '組織流程地圖', map: '3D 營運地圖',
   standards: '指標參數設定', health: '資料健康', apps: '單位管理頁', 'standards/kpi': '單位 KPI', 'standards/case': '案件時效', 'standards/dp': '決策點與層級', 'standards/risk': '風險分級',
   'standards/rule': '負荷、通知與彙總', 'standards/all': '全部 158 項'};
+// 高層入口整併（2026-12-18）：總覽、決策、策略執行、經營痛點、領先指標放在同一個入口，用分頁切換
+const G_TOP = ['home', 'decisions', 'strategy', 'pain', 'leading'];
 const G_GOAL = ['strategy', 'pain', 'leading'], G_OPS = ['division', 'flow', 'orders', 'capacity', 'risks'], G_MAP = ['org', 'map'], G_SYS = ['standards', 'health', 'apps'];
 const G_DEPT = ['dept/curt', 'dept/dev', 'dept/bd', 'dept/rdc', 'dept/di'], G_STD = ['standards/kpi', 'standards/case', 'standards/dp', 'standards/risk', 'standards/rule', 'standards/all'];
 const NAV = {
-  chair: [['高層', [['home', '集團總覽'], ['decisions', '待我決策'], ['strategy', '策略與改善', G_GOAL], ['orders', '訂單與交付'], ['risks', '風險'], ['org', '營運地圖', G_MAP]]]],
-  gm:    [['高層', [['home', '集團總覽'], ['decisions', '決策'], ['strategy', '策略與改善', G_GOAL], ['org', '營運地圖', G_MAP]]], ['處部', [['division', '商品營運處', G_OPS], ['dept/curt', '各部', G_DEPT]]], ['管理', [['standards', '設定與資料', G_SYS], ['users', '帳號與權限']]]],
+  chair: [['高層', [['home', '集團總覽', G_TOP], ['orders', '訂單與交付'], ['risks', '風險'], ['org', '營運地圖', G_MAP]]]],
+  gm:    [['高層', [['home', '集團總覽', G_TOP], ['org', '營運地圖', G_MAP]]], ['處部', [['division', '商品營運處', G_OPS], ['dept/curt', '各部', G_DEPT]]], ['管理', [['standards', '設定與資料', G_SYS], ['users', '帳號與權限']]]],
   get dept() { return [['本部', [['dept/' + MYDEPT, myDeptNm()], ['decisions', '決策']]], ['參考', [['division', '商品營運處', G_OPS], ['standards', '指標參數設定']]]]; },
   pm:    [['我的工作', [['pm', '我的開發案'], ['decisions', '我發起的決策']]]],
   admin: [['設定維護', [['users', '帳號與權限'], ['standards/rd', 'RD 站點標準天數'], ['standards/kpi', '指標與判斷標準', G_STD], ['health', '資料健康'], ['apps', '單位管理頁']]], ['檢視', [['home', '集團總覽'], ['division', '商品營運處', ['division', 'flow', 'orders']], ['org', '營運地圖', G_MAP]]]]
 };
 /* 目前路由屬於哪個入口（含分頁） */
-const navOf = r => { for (const [, items] of NAV[ROLE]) for (const it of items) if (it[0] === r || (it[2] && it[2].includes(r))) return it; return null; };
+const navOf = r => { if (r.startsWith('decision/')) r = 'decisions'; for (const [, items] of NAV[ROLE]) for (const it of items) if (it[0] === r || (it[2] && it[2].includes(r))) return it; return null; };
 const HOME = {chair:'home', gm:'home', dept:'dept/dev', pm:'pm', admin:'users'};
 function renderNav(route) {
   const cur = navOf(route);
@@ -877,11 +879,17 @@ P.home = () => {
   return `<div class="hm-head"><div><div class="crumb">集團</div><h2>集團總覽</h2><p class="sub">資料日期 2026-12-14・財務月報為 11 月・<span class="pill pre">示意資料</span></p></div>
     <div class="hm-quick"><a class="qchip" href="#hm-attn" onclick="event.preventDefault();$('#hm-attn').scrollIntoView({behavior:'smooth'})">待我決策 <b>${dec.length}</b>${late ? `<span class="lt lt-r"><i></i>逾時 ${late}</span>` : ''}</a>
     <a class="qchip" href="#hm-attn" onclick="event.preventDefault();$('#hm-attn').scrollIntoView({behavior:'smooth'})">例外 <b>${exc.length}</b></a></div></div>
-  ${head('①', '經營成果', cnt(k.map(x => x.l)), '窗簾營運部・財務月報每月 10 日前', 'dept/curt', '看窗簾營運部')}
+  <div class="zone hz" id="hm-attn"><h3>① 今天要處理</h3><span class="sum">待我決策 ${dec.length} 件${late ? `・逾時 ${late}` : ''}・例外 ${exc.length} 項</span><span class="tag">先看這裡；往下是經營成果、策略與改善、領先指標的摘要</span>${navHas('decisions') ? '<a class="more" href="#/decisions">看全部決策 ›</a>' : ''}</div>
+  <div class="grid g2 attn">
+   <div class="card"><h3>例外清單 <span class="muted small">${exc.length} 項</span></h3><ul class="exc">${exc.map(([l, t, r]) => `<li>${light(l, '')} <a href="#/${r}">${t}</a></li>`).join('')}</ul></div>
+   <div class="card"><h3>待我決策 <span class="muted small">${dec.length} 件</span></h3><table><tr><th>決策</th><th>層級</th><th>剩餘</th></tr>
+     ${dec.map(d => `<tr class="click" onclick="go('decision/${d.id}')"><td>${esc(d.t)}<div class="small muted">${d.dp}・${d.by}</div></td><td>${d.lv}</td><td>${d.left < 0 ? light('r', '逾時 ' + (-d.left) + ' 天') : light(d.left === 0 ? 'y' : 'g', d.left + ' 工作天')}</td></tr>`).join('')}</table></div>
+  </div>
+  ${head('②', '經營成果', cnt(k.map(x => x.l)), '窗簾營運部・財務月報每月 10 日前', 'dept/curt', '看窗簾營運部')}
   <div class="grid g4">${k.map(tile).join('')}</div>
-  ${head('②', '策略與改善', cnt(['r', 'y', 'r']), '策略清單為預填範例，待總經理室資料替換', 'strategy', '看策略與改善')}
+  ${head('③', '策略與改善', cnt(['r', 'y', 'r']), '策略清單為預填範例，待總經理室資料替換', 'strategy', '看策略執行')}
   <div class="grid g4">${st.map(stile).join('')}</div>
-  ${head('③', '領先指標', '', '業務 Excel 每週上傳・v1 只看趨勢，不給燈號', 'leading', '看領先指標')}
+  ${head('④', '領先指標', '', '業務 Excel 每週上傳・v1 只看趨勢，不給燈號', 'leading', '看領先指標')}
   <div class="card lead"><div class="lead-s">${ld.map(([n, a, c]) => `<div class="lr"><span><i style="background:${c}"></i>${n}（12 月）</span><b class="num">${a[a.length - 1]} 件</b>${dlt(a)}</div>`).join('')}
     <div class="lr"><span>報價 → 接單</span><b class="num">${Math.round(LEAD.order[11] / LEAD.quote[11] * 100)}%</b><span class="dl muted">上月 ${Math.round(LEAD.order[10] / LEAD.quote[10] * 100)}%</span></div></div>
     <div class="lead-c"><div class="fn-head"><span class="small muted">點選切換圖表</span>${seg([['f', '商機漏斗（近 12 個月）'], ...(LIVE.devf ? [['d', '開發案漏斗・真實資料']] : []), ['t', '月趨勢']], 'f', 'leadHomeView')}</div>
@@ -889,12 +897,6 @@ P.home = () => {
       ${LIVE.devf ? `<div data-lv="d" hidden>${devFunnel({w: 960, h: 250})}<div class="small muted">monday 業務開發需求單，近 12 個月啟案 ${LIVE.devf.total} 張。${(w => `<b style="color:var(--crit)">客戶已確認 ${w.c} 張，業務只回填 ${w.w} 張轉訂單（${w.r}%）</b>，轉訂單偏低主要是業務沒有維護 RD7。`)(devWonRate())}</div></div>` : ''}
       <div data-lv="t" hidden>${lineChart(ld.map(([n, v, c]) => ({n, v, c})), MONTHS, {unit: ' 件', w: 960, h: 250})}</div></div>
     <div class="lead-g">${leadGuide()}</div></div>
-  <div class="zone hz" id="hm-attn"><h3>④ 例外與待我決策</h3><span class="tag">細節追蹤用；上方燈號有紅黃時從這裡找原因</span></div>
-  <div class="grid g2 attn">
-   <div class="card"><h3>例外清單 <span class="muted small">${exc.length} 項</span></h3><ul class="exc">${exc.map(([l, t, r]) => `<li>${light(l, '')} <a href="#/${r}">${t}</a></li>`).join('')}</ul></div>
-   <div class="card"><h3>待我決策 <span class="muted small">${dec.length} 件</span></h3><table><tr><th>決策</th><th>層級</th><th>剩餘</th></tr>
-     ${dec.map(d => `<tr class="click" onclick="go('decision/${d.id}')"><td>${esc(d.t)}<div class="small muted">${d.dp}・${d.by}</div></td><td>${d.lv}</td><td>${d.left < 0 ? light('r', '逾時 ' + (-d.left) + ' 天') : light(d.left === 0 ? 'y' : 'g', d.left + ' 工作天')}</td></tr>`).join('')}</table></div>
-  </div>
   <div class="zone hz"><h3>各處燈號</h3><span class="tag">v1 只接入商品營運處</span>${navHas('org') ? '<a class="more" href="#/org">看組織流程地圖 ›</a>' : ''}</div>
   <div class="divs">
     <div class="card bar-l r${lk('division')}"><b>商品營運處</b> ${light('r')}<div class="small muted">窗簾開發部紅燈（案件比例 22%）</div></div>
@@ -1112,7 +1114,7 @@ function stationDrawer(c) {
 
 P.decisions = () => {
   const list = ROLE === 'pm' ? DECISIONS.filter(d => d.by.startsWith('PM')) : DECISIONS;
-  return `<div class="crumb">決策</div><h2>${ROLE === 'pm' ? '我發起的決策' : '決策清單'}</h2><p class="sub">依 SLA 排序；超過 SLA 自動升級上一層（D2：部主管 2、處級 3、總經理 5 工作天）。商品營運處處長由總經理兼任，處級決策由總經理裁示。</p>
+  return `<div class="crumb">${ROLE === 'pm' || ROLE === 'dept' ? '' : '集團 › '}決策</div><h2>${ROLE === 'pm' ? '我發起的決策' : '決策清單'}</h2><p class="sub">依 SLA 排序；超過 SLA 自動升級上一層（D2：部主管 2、處級 3、總經理 5 工作天）。商品營運處處長由總經理兼任，處級決策由總經理裁示。</p>
   <div class="card"><table><tr><th>編號</th><th>決策點</th><th>事由</th><th>提出</th><th>層級</th><th>狀態</th></tr>
   ${list.map(d => `<tr class="click" onclick="go('decision/${d.id}')"><td class="num">${d.id}</td><td>${d.dp}</td><td>${esc(d.t)}</td><td class="small">${d.by}<div class="muted">${d.at}</div></td><td>${lvNm(d.lv)}</td><td>${light(d.l, d.st)}</td></tr>`).join('')}</table></div>`;
 };
@@ -2443,7 +2445,7 @@ P.map = () => {
 const AI_OK = location.protocol.startsWith('http');
 const AI_TOP = ['chair', 'gm', 'admin'];
 const PAGE_HELP = {
-  home: '集團總覽：預設只看例外。最上方「需要注意的例外」與「待我決策」是今天該處理的事；往下依序是 ① 經營成果、② 策略執行、③ 領先指標，以及經營痛點與各處燈號。點卡片或數字可以下鑽到明細。',
+  home: '集團總覽：高層只需要這一個入口。最上方 ① 今天要處理（待我決策＋例外），往下依序是 ② 經營成果、③ 策略與改善、④ 領先指標與各處燈號。要看完整清單時用頁首分頁：總覽、決策、策略執行、經營痛點、領先指標。',
   org: '組織流程地圖：三條泳道（市場與品牌、核心價值鏈、集團支援與治理）顯示各單位燈號與彼此的流向，卡關的路段標紅。點單位看指標、未結問題與決策點；點上方黑條看董事長、總經理（兼處長）的待決策。商品營運處是第一階段，其他單位是第二階段示意。',
   division: '商品營運處駕駛艙：各部燈號取 KPI、案件、風險三者最嚴重者，並寫出原因與件數。往下看跨部交接卡點 Top 5、風險熱圖、品質、人力負荷與待處級決策；點部門卡片進入部級頁。',
   dept: '部級頁：本部 KPI（含近 12 個月趨勢）、進行中案件依燈號排序（紅燈會寫原因）、各課負荷，以及本部風險與待決策。直屬單位（專案管理課、研發文管課、市場調研小組）與研發中心（材料研發課、機構研發課）先看單位總覽，點單位再看該單位自己的 KPI、案件、負荷與風險；部燈號取底下各單位最嚴重者。',
@@ -2687,7 +2689,7 @@ function micaiRoute() { // 換頁時呼叫
    ===================================================================== */
 /* 入口內的分頁列：一般頁放在標題上方；3D 地圖放在畫面左上 */
 function subNav(r, full) {
-  const it = navOf(r); if (!it || !it[2]) return;
+  const it = navOf(r); if (!it || !it[2]) return; if (r.startsWith('decision/')) r = 'decisions';
   const t = `<div class="tabs subnav${full ? ' hud' : ''}" role="tablist" aria-label="${it[1]}">${it[2].map(x => `<button role="tab" data-r="${x}" class="${x === r ? 'on' : ''}" aria-selected="${x === r}" onclick="go('${x}')">${TN[x]}</button>`).join('')}</div>`;
   if (full) { const m = $('#m3'); if (m) { m.insertAdjacentHTML('beforeend', t); m.classList.add('has-sub'); } }
   else $('#main').insertAdjacentHTML('afterbegin', t);
@@ -2727,7 +2729,7 @@ const PAGE_SRC = {
 };
 // 區塊標題 → 來源（完全相同或以此開頭；已自帶標籤的區塊不重複標）
 const SEC_SRC = [
-  ['① 經營成果', 'demo'], ['② 策略與改善', 'demo'], ['④ 例外與待我決策', 'demo'], ['例外清單', 'demo'], ['待我決策', 'demo'], ['各處燈號', 'demo'],
+  ['② 經營成果', 'demo'], ['③ 策略與改善', 'demo'], ['① 今天要處理', 'demo'], ['例外清單', 'demo'], ['待我決策', 'demo'], ['各處燈號', 'demo'],
   ['交付：跨部交接卡點', 'monday'], ['風險熱圖', 'demo'], ['=品質', 'demo'], ['人力負荷', 'monday'], ['待處級決策', 'demo'],
   ['=KPI', 'mix', '標示 monday 的指標為真實資料，其餘為示意資料'], ['進行中案件', 'monday'], ['本部各課負荷', 'monday'], ['=負荷', 'monday'],
   ['本部風險與待決', 'demo'], ['=風險與待決', 'demo'], ['待辦提示', 'demo'], ['我負責的案件', 'demo']
