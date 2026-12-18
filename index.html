@@ -340,6 +340,13 @@ body.mapmode #micai{display:none}
 .tour-b{display:flex;gap:6px;align-items:center;margin-top:10px}.tour-b .sp{flex:1}
 .tour-hl{outline:3px solid var(--accent)!important;outline-offset:2px;border-radius:6px;animation:tourpulse 1.2s ease-in-out infinite}
 @keyframes tourpulse{50%{outline-color:rgba(37,125,224,.3)}}
+.seg{display:inline-flex;border:1px solid #d6dce4;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:5px 12px;font-size:12.5px;cursor:pointer;color:var(--ink2)}
+.seg button+button{border-left:1px solid #d6dce4}
+.seg button.on{background:var(--ink);color:#fff}
+.fn-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.fn-head h3{margin:0}
+.fn-exits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -441,7 +448,7 @@ const CASES = [
   {id:'示-D2609-012', nm:'立式百葉 PVC 新料', cust:'客戶 C', st:'NP11 RD9 技術移轉', unit:'專案管理課', pm:'PM 陳', due:'2026-12-30', l:'g', why:[], days:4, std:10}
 ];
 /* 真實資料：本機平台的 monday 同步器（sync.py → data/shared.db）。有資料時以真實值取代研發前段站點 NP01～NP08 與開發案清單 */
-const LIVE = {on: false, at: '', n: 0, stale: 0, lights: null, state: null, ecr: null, dr: null, cap: null, erp: null, erpState: null};
+const LIVE = {devf: null, on: false, at: '', n: 0, stale: 0, lights: null, state: null, ecr: null, dr: null, cap: null, erp: null, erpState: null};
 const CASES_DEMO = CASES.map(c => ({...c}));
 const CAP_LIVE = {};
 /* 人力負荷的每人標準件數以「指標參數設定」L3 的生效值為準（總經理核定後立即反映） */
@@ -723,6 +730,61 @@ function renderNav(route) {
    ===================================================================== */
 const P = {};
 
+/* 漏斗圖（仿 monday Funnel Chart）：長條＝各步件數，長條間的標籤＝從上一步到這一步的轉換率，右側＝整體轉換率。
+   stages: [{n, v, nd, tip}]；nd＝資料不足（虛線框，不算轉換率）；toIdx＝整體轉換算到哪一步（預設最後一個有資料的步） */
+function funnelChart(stages, {w = 900, h = 250, unit = '件', toIdx} = {}) {
+  const padT = 30, padB = 40, x0 = 8, x1 = w - 170, base = h - padB, n = stages.length;
+  const max = Math.max(...stages.filter(s => !s.nd).map(s => s.v), 1), slot = (x1 - x0) / n, bw = Math.min(slot * 0.46, 90);
+  const X = i => x0 + slot * i + (slot - bw) / 2, Y = v => base - (base - padT) * v / max;
+  const last = toIdx != null ? toIdx : stages.map(s => !s.nd).lastIndexOf(true);
+  const ok = stages.map((s, i) => !s.nd && i <= last);
+  let area = `M${X(0)} ${base}`;
+  stages.forEach((s, i) => { if (ok[i]) area += ` L${X(i)} ${Y(s.v)} L${X(i) + bw} ${Y(s.v)}`; });
+  area += ` L${X(last) + bw} ${base} Z`;
+  let g = `<path d="${area}" fill="#dbe9fb" opacity=".75"/><line x1="${x0}" x2="${x1}" y1="${base}" y2="${base}" stroke="var(--grid)"/>`;
+  stages.forEach((s, i) => {
+    const x = X(i), prev = i ? stages[i - 1] : null, pct = prev && !s.nd && !prev.nd && prev.v ? Math.round(s.v / prev.v * 1000) / 10 : null;
+    const tip = `${s.n}：${s.nd ? '資料不足' : s.v.toLocaleString() + ' ' + unit}${pct != null ? `；從「${prev.n}」轉換 ${pct}%` : ''}${s.tip ? '。' + s.tip : ''}`;
+    if (s.nd) g += `<g data-tip="${esc(tip)}"><rect x="${x}" y="${Y(Math.max(s.v, max * .04))}" width="${bw}" height="${base - Y(Math.max(s.v, max * .04))}" fill="#f4f5f7" stroke="#9aa3ad" stroke-dasharray="4 3" rx="3"/>
+      <text x="${x + bw / 2}" y="${Y(Math.max(s.v, max * .04)) - 8}" text-anchor="middle" font-size="12" fill="var(--ink2)">${s.v.toLocaleString()}（資料不足）</text></g>`;
+    else g += `<g data-tip="${esc(tip)}"><rect x="${x}" y="${Y(s.v)}" width="${bw}" height="${base - Y(s.v)}" fill="${i === last ? 'var(--good)' : 'var(--s1)'}" rx="3"/>
+      <text x="${x + bw / 2}" y="${Y(s.v) - 8}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)" class="num">${s.v.toLocaleString()}</text></g>`;
+    g += `<text x="${x + bw / 2}" y="${base + 18}" text-anchor="middle" font-size="12" fill="var(--ink2)">${esc(s.n)}</text>`;
+    if (pct != null) {
+      const px = (X(i - 1) + bw + x) / 2, py = (Y(prev.v) + Y(s.v)) / 2 - 4, t = pct + '%', tw = t.length * 7.2 + 14;
+      g += `<rect x="${px - tw / 2}" y="${py - 11}" width="${tw}" height="20" rx="4" fill="#fff" stroke="#c9d3df"/><text x="${px}" y="${py + 3}" text-anchor="middle" font-size="11.5" fill="var(--ink)" class="num">${t}</text>`;
+    }
+  });
+  const first = stages[0], to = stages[last], ov = first.v ? Math.round(to.v / first.v * 1000) / 10 : 0, cx = x1 + 85;
+  g += `<line x1="${cx}" x2="${cx}" y1="${padT}" y2="${padT + 34}" stroke="#b8c2cc" marker-end="url(#fnA)"/><line x1="${cx}" x2="${cx}" y1="${base}" y2="${base - 34}" stroke="#b8c2cc" marker-end="url(#fnA)"/>
+    <text x="${cx}" y="${(padT + base) / 2 + 2}" text-anchor="middle" font-size="30" font-weight="700" fill="var(--good)" class="num">${ov}%</text>
+    <text x="${cx}" y="${(padT + base) / 2 + 24}" text-anchor="middle" font-size="12" fill="var(--ink2)">${esc(first.n)} → ${esc(to.n)}</text>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="轉換漏斗：${esc(first.n)} ${first.v} → ${esc(to.n)} ${to.v}，整體 ${ov}%"><defs><marker id="fnA" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#b8c2cc"/></marker></defs>${g}</svg>`;
+}
+const seg = (opts, cur, fn) => `<div class="seg" role="tablist">${opts.map(([v, t]) => `<button role="tab" class="${v === cur ? 'on' : ''}" aria-selected="${v === cur}" onclick="${fn}('${v}', this)">${t}</button>`).join('')}</div>`;
+function segOn(btn) { for (const b of btn.parentNode.children) { b.classList.toggle('on', b === btn); b.setAttribute('aria-selected', b === btn); } }
+/* 商機漏斗（詢價 → 報價 → 接單）：詢價、報價目前只有示意資料 */
+const LEAD_PER = {'1': '本月', '3': '近 3 個月', '12': '近 12 個月'};
+function salesFunnel(per, opt = {}) {
+  const k = +per, sum = a => a.slice(-k).reduce((x, y) => x + y, 0);
+  return funnelChart([{n: '詢價／RFQ', v: sum(LEAD.rfq)}, {n: '報價', v: sum(LEAD.quote)}, {n: '接單', v: sum(LEAD.order)}], opt);
+}
+function erpIntakeNote() {
+  const E = LIVE.erp; if (!E) return '';
+  const m = E.intake.slice(-2, -1)[0];
+  return m ? `ERP 真實接單：${m[0]} 共 ${m[2]} 張訂單（${m[3].toLocaleString()} 行）。詢價、報價還是示意資料，兩者不能放進同一個漏斗算轉換率。` : '';
+}
+let LEADP = '12';
+function setLeadPer(p, btn) { LEADP = p; segOn(btn); const el = document.getElementById('leadF'); if (el) el.innerHTML = salesFunnel(p); const t = document.getElementById('leadFt'); if (t) t.textContent = LEAD_PER[p]; }
+/* 開發案漏斗（monday 真實資料） */
+function devFunnel(opt = {}) {
+  const F = LIVE.devf; if (!F) return '';
+  const st = F.stages.map(([n, v]) => ({n, v}));
+  const won = st.find(x => x.n === '轉訂單'); if (won) Object.assign(won, {nd: true, tip: `只有 ${won.v} 張回填「正式/預估訂單」；業務在客戶確認後多半沒更新 RD7 狀態，這一步先不算轉換率`});
+  const sent = st.find(x => x.n === '送客戶確認'); if (sent) sent.tip = `另有 ${F.exits['不需提供給客人']} 張不需提供給客人；進行中 ${F.in_progress} 張還沒走到後面的關卡`;
+  return funnelChart(st, opt);
+}
+function leadHomeView(v, btn) { segOn(btn); for (const el of document.querySelectorAll('[data-lv]')) el.hidden = el.dataset.lv !== v; }
 /* 領先指標「怎麼看」：本月一句話解讀（依數字自動產生）＋可展開的看法說明 */
 function leadGuide() {
   const L = LEAD, n = L.rfq.length, s3 = (a, k) => a.slice(n - 3 - k, n - k).reduce((x, y) => x + y, 0);
@@ -783,7 +845,10 @@ P.home = () => {
   ${head('③', '領先指標', '', '業務 Excel 每週上傳・v1 只看趨勢，不給燈號', 'leading', '看領先指標')}
   <div class="card lead"><div class="lead-s">${ld.map(([n, a, c]) => `<div class="lr"><span><i style="background:${c}"></i>${n}（12 月）</span><b class="num">${a[a.length - 1]} 件</b>${dlt(a)}</div>`).join('')}
     <div class="lr"><span>報價 → 接單</span><b class="num">${Math.round(LEAD.order[11] / LEAD.quote[11] * 100)}%</b><span class="dl muted">上月 ${Math.round(LEAD.order[10] / LEAD.quote[10] * 100)}%</span></div></div>
-    <div class="lead-c">${lineChart(ld.map(([n, v, c]) => ({n, v, c})), MONTHS, {unit: ' 件', w: 960, h: 250})}</div>
+    <div class="lead-c"><div class="fn-head"><span class="small muted">點選切換圖表</span>${seg([['f', '商機漏斗（近 12 個月）'], ...(LIVE.devf ? [['d', '開發案漏斗・真實資料']] : []), ['t', '月趨勢']], 'f', 'leadHomeView')}</div>
+      <div data-lv="f">${salesFunnel('12', {w: 960, h: 250})}<div class="small muted">商機漏斗為<b>示意資料</b>（待業務 Excel 或 CRM 提供詢價、報價）。${erpIntakeNote()}</div></div>
+      ${LIVE.devf ? `<div data-lv="d" hidden>${devFunnel({w: 960, h: 250})}<div class="small muted">monday 業務開發需求單，近 12 個月啟案 ${LIVE.devf.total} 張；轉訂單業務多半沒回填，先列資料不足。</div></div>` : ''}
+      <div data-lv="t" hidden>${lineChart(ld.map(([n, v, c]) => ({n, v, c})), MONTHS, {unit: ' 件', w: 960, h: 250})}</div></div>
     <div class="lead-g">${leadGuide()}</div></div>
   <div class="zone hz" id="hm-attn"><h3>④ 例外與待我決策</h3><span class="tag">細節追蹤用；上方燈號有紅黃時從這裡找原因</span></div>
   <div class="grid g2 attn">
@@ -1071,13 +1136,19 @@ P.strategy = () => `<div class="crumb">集團 › 策略執行</div><h2>策略�
     <td style="width:160px"><div class="ms">${s.ms.map((m, i) => `<span class="${m}" data-tip="Q${i + 1}：${{done:'完成', late:'逾期', todo:'未到'}[m]}"></span>`).join('')}</div></td><td>${light(s.l)}</td></tr>`).join('')}</table></div>`;
 
 P.leading = () => {
-  const tot = [LEAD.rfq.reduce((a, b) => a + b), LEAD.quote.reduce((a, b) => a + b), LEAD.order.reduce((a, b) => a + b)];
-  const fun = [['詢價／RFQ', tot[0], 'var(--seq250)'], ['報價', tot[1], 'var(--seq450)'], ['接單', tot[2], 'var(--seq650)']];
-  return `<div class="crumb">集團 › 領先指標</div><h2>領先指標</h2><p class="sub">v1 只看趨勢與去年同期，不給燈號；累積 6 個月後由總經理定門檻。在手訂單 v1 用業務 Excel，EPICOR 開放後改 ERP。</p>
-  <div class="grid g2"><div class="card"><h3>近 12 個月漏斗（件）</h3>${fun.map(f => `<div style="display:flex;align-items:center;gap:10px;margin:8px 0" data-tip="${f[0]}：${f[1]} 件"><span style="width:80px">${f[0]}</span><svg width="320" height="22"><rect x="0" y="3" width="${f[1] / tot[0] * 320}" height="16" rx="4" fill="${f[2]}"/></svg><span class="num">${f[1]}</span></div>`).join('')}
-   <div class="small muted">報價轉換率（接單 ÷ 報價）${(tot[2] / tot[1] * 100).toFixed(0)}%</div></div>
-   <div class="card"><h3>月趨勢</h3>${lineChart([{n:'詢價', v:LEAD.rfq, c:'var(--s1)'},{n:'報價', v:LEAD.quote, c:'var(--s2)'},{n:'接單', v:LEAD.order, c:'var(--s3)'}], MONTHS, {unit:' 件', w:520})}</div></div>
-  <div class="card" style="margin-top:14px">${leadGuide()}</div>`;
+  const F = LIVE.devf;
+  return `<div class="crumb">集團 › 領先指標</div><h2>領先指標</h2><p class="sub">v1 只看趨勢與去年同期，不給燈號；累積 6 個月後由總經理定門檻。${LIVE.erp ? '在手訂單已改用 ERP 真實資料，見<a href="#/orders">訂單與交付</a>。' : '在手訂單 v1 用業務 Excel，EPICOR 開放後改 ERP。'}</p>
+  <div class="card"><div class="fn-head"><h3>商機轉換漏斗（<span id="leadFt">${LEAD_PER[LEADP]}</span>） <span class="pill pre">示意資料</span></h3>${seg(Object.entries(LEAD_PER).reverse(), LEADP, 'setLeadPer')}</div>
+    <div id="leadF">${salesFunnel(LEADP)}</div>
+    <div class="note" style="margin-top:6px">長條間的數字＝從上一步走到下一步的比例；右側＝詢價到接單的整體轉換率。<b>詢價、報價目前沒有系統來源</b>，等業務 Excel 範本（DC-12）或 CRM 的案件與報價管理上線後改成真實資料；真正的轉換率要能把同一個商機的詢價、報價、訂單串起來，只用每月總數相除只是近似值。${erpIntakeNote()}</div></div>
+  <div class="card" style="margin-top:14px"><div class="fn-head"><h3>開發案轉換漏斗（近 12 個月啟案） ${F ? '<span class="pill cn-live">monday 真實資料</span>' : ''}</h3></div>
+    ${F ? `${devFunnel()}
+    <div class="fn-exits"><span class="small muted">中途離開：</span>${Object.entries(F.exits).map(([k, v]) => `<span class="pill">${k} ${v}</span>`).join('')}<span class="pill">進行中 ${F.in_progress}</span></div>
+    <div class="small muted" style="margin-top:6px">來源：monday 業務開發需求大表（啟案日、部級簽核日、PM 派工日、RD7 客戶確認狀態）。「轉訂單」只有 ${F.stages[5][1]} 張回填「正式/預估訂單」，請業務在客戶下單後回填，或之後用開發單號對 ERP 料號串接（規則待專案管理課確認）。</div>`
+      : '<div class="note">需從本機平台開啟才會顯示 monday 真實資料。</div>'}</div>
+  <div class="grid g2" style="margin-top:14px">
+   <div class="card"><h3>月趨勢 <span class="pill pre">示意資料</span></h3>${lineChart([{n:'詢價', v:LEAD.rfq, c:'var(--s1)'},{n:'報價', v:LEAD.quote, c:'var(--s2)'},{n:'接單', v:LEAD.order, c:'var(--s3)'}], MONTHS, {unit:' 件', w:520})}</div>
+   <div class="card">${leadGuide()}</div></div>`;
 };
 
 /* =====================================================================
@@ -2297,6 +2368,7 @@ function aiCtx() {
       客戶動能: E.cust_trend.map(x => `${x.c}${x.top5 ? '（前5大）' : ''} 近4季出貨變化 ${pctTxt(x.pct)}，最後下單 ${x.last_days} 天前`),
       ...(fin ? {在手USD: E.backlog.usd, 在手依出貨月: E.backlog.months, 接單USD近12月: E.intake.slice(-13).map(x => `${x[0]} ${x[1]}`)} : {}),
       逾期訂單前10: O.list.slice(0, 10).map(x => `${x.o}｜客戶 ${x.c}｜逾期 ${x.d} 天｜${x.unp ? '未備貨' : '已開包裝單'}${fin ? '｜USD ' + x.usd : ''}`)}; }
+  if (LIVE.devf) c.開發案漏斗 = {說明: 'monday 業務開發需求單，近 12 個月啟案；轉訂單業務多半沒回填，不算轉換率', 各步: LIVE.devf.stages.map(([n, v]) => `${n} ${v}`), 中途離開: LIVE.devf.exits, 進行中: LIVE.devf.in_progress};
   c.開發案 = CASES.map(x => ({編號: x.id, 名稱: x.nm, 客戶: LIVE.on ? undefined : x.cust, 站點: x.st, 單位: x.unit, 交期: x.due, 燈號: L(x.l), 原因: x.why, 停留天數: x.days, 標準天數: x.std}));
   c.決策 = DECISIONS.filter(d => fin || !finDec(d)).map(d => ({編號: d.id, 決策點: d.dp, 事項: d.t, 裁示層級: d.lv, 時限工作天: d.sla, 剩餘工作天: d.left, 狀態: d.st, 燈號: L(d.l), 事實: fin ? d.facts : noFin(d.facts), 選項: d.opts, 建議: d.rec, 升級紀錄: d.esc}));
   if (!fin && DECISIONS.some(finDec)) c.決策備註 = '另有財務類決策，此身分不可看';
@@ -2524,7 +2596,7 @@ function applyLive(d) {
   if (!d) return;
   for (const x of d.stations) { const t = STATIONS.find(y => y.c === x.c); if (t) Object.assign(t, {inn: x.inn, avg: x.avg, ov: x.ov, live: true, nodata: x.avg == null && x.inn > 0}); }
   CASES.splice(0, CASES.length, ...d.cases);
-  LIVE.ecr = d.ecr || null; LIVE.dr = d.dr || null; LIVE.cap = d.cap || null;
+  LIVE.ecr = d.ecr || null; LIVE.dr = d.dr || null; LIVE.cap = d.cap || null; LIVE.devf = d.devfunnel || null;
   capRefresh();
   Object.assign(LIVE, {on: true, at: d.synced_at, n: d.cases.length, stale: (d.issues || {}).stale || 0, lights: d.lights});
   const b = document.querySelector('.demo');
