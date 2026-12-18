@@ -216,6 +216,7 @@ main.full{padding:0}
 .m3 .tl button{font:inherit;border:0;background:none;border-radius:8px;padding:3px 6px 2px;text-align:center;font-size:12px;cursor:pointer;border-bottom:3px solid var(--c);min-width:48px}
 .m3 .tl button small{display:block;font-size:10.5px;color:var(--ink2)}
 .m3 .tl button:hover{background:#f0eef6}
+.m3 .tl button.on{background:#e9e5f7;box-shadow:inset 0 0 0 2px var(--c)}
 .m3 .tl .sep{width:1px;height:30px;background:#cfcade;margin:0 5px;flex:none}
 .m3 .tl .grp{writing-mode:vertical-rl;font-size:10.5px;color:#fff;letter-spacing:2px;padding:4px 2px;flex:none;border-radius:5px;margin-right:2px}
 .m3 .tl .grp.f{background:#5f6f96}.m3 .tl .grp.b{background:#3f8a55}
@@ -504,7 +505,7 @@ const RISKS = [
   {id:'RK-019', t:'外箱印刷供應商單一來源', u:'商業設計部', i:3, p:2, l:'g', src:'平台登錄', own:'包裝設計課 課長', due:'2027-02-01', act:'開發第二供應商'}
 ];
 const STATIONS = [
-  {c:'NP01',n:'業務申請',o:'窗簾營運部',std:1,inn:6,avg:1.2,ov:1},
+  {c:'NP01',n:'業務申請（前段）',o:'窗簾營運部',std:1,inn:6,avg:1.2,ov:1},
   {c:'NP02',n:'PM 派工',o:'專案管理課',std:1,inn:4,avg:0.9,ov:0},
   {c:'NP03',n:'RD1~2 前端開發',o:'窗簾開發部、包裝',std:20,inn:9,avg:14,ov:1},
   {c:'NP04',n:'RD3 設計圖面',o:'窗簾開發部',std:10,inn:12,avg:9.1,ov:3},
@@ -514,9 +515,9 @@ const STATIONS = [
   {c:'NP08',n:'RD7 客戶確認',o:'窗簾營運部',std:10,inn:8,avg:6.5,ov:1},
   {c:'NP09',n:'業務申請（後段）',o:'窗簾營運部',std:1,inn:2,avg:0.8,ov:0,back:true},
   {c:'NP10',n:'PM 計畫與派工',o:'專案管理課',std:2,inn:3,avg:1.8,ov:0,back:true},
-  {c:'NP11',n:'RD8 試作',o:'窗簾開發部',std:20,inn:6,avg:19.5,ov:2,back:true},
-  {c:'NP12',n:'RD9 技術移轉',o:'專案管理課',std:10,inn:4,avg:5.5,ov:0,back:true},
-  {c:'NP13',n:'RD10 試量產',o:'製造處（下游）',std:20,inn:3,avg:null,ov:0,back:true,nodata:true},
+  {c:'NP11',n:'RD8 試作',o:'專案管理課、研發文管課、窗簾開發部、包裝、IE生技',std:20,inn:6,avg:19.5,ov:2,back:true},
+  {c:'NP12',n:'RD9 技術移轉',o:'專案管理課、窗簾開發部、包裝、IE生技、品質',std:10,inn:4,avg:5.5,ov:0,back:true},
+  {c:'NP13',n:'RD10 試量產',o:'窗簾營運部、專案管理課、IE生技、品質、製造處（下游）',std:20,inn:3,avg:null,ov:0,back:true,nodata:true},
   {c:'NP14',n:'PM 確認計畫',o:'專案管理課',std:3,inn:1,avg:2.1,ov:0,back:true,nodata:true},
   {c:'NP15',n:'業務結案',o:'窗簾營運部',std:2,inn:1,avg:1.0,ov:0,back:true}
 ];
@@ -1794,9 +1795,12 @@ const M3 = (() => {
     {id:'mat', n:'材料研發課', d:'rdc', ppl:3, load:null, inn:'—', nodata:true, note:'工作進度表 0 筆，v1 資料不足'}
   ];
   const ZONES = {curt:[-98,-52], dev:[-48,-6], bd:[-2,38], di:[42,98]}, Z0 = -66, Z1 = -12;
-  // 交接串聯：課 → 站點（示意對應，依流程圖負責單位）
-  const ARCS = [['u:s2','NP01'],['u:pm','NP02'],['u:d3','NP03'],['u:d1','NP04'],['u:d2','NP05'],['u:pk','NP05'],['u:d1','NP06'],['u:pk','NP06'],
-    ['u:pm','NP07'],['u:s1','NP08'],['u:s2','NP09'],['u:pm','NP10'],['u:d2','NP11'],['u:pm','NP12'],['u:pm','NP14'],['u:s1','NP15'],['NP08','o:cust'],['NP15','o:od','y'],
+  // 交接串聯：各站對應單位 → 站點（依站點「對應單位」欄自動產生，第三欄 1＝對應單位引導線）
+  // IE生技、品質屬製造處，地圖上沒有獨立建築，先連到窗簾台灣製造處（待確認）
+  const OWN_KEYS = {'窗簾營運部': ['u:s1', 'u:s2', 'u:s3'], '專案管理課': ['u:pm'], '研發文管課': ['u:dcc'], '窗簾開發部': ['u:d1', 'u:d2', 'u:d3'],
+    '包裝': ['u:pk'], 'IE生技': ['o:tw'], '品質': ['o:tw'], '製造處（下游）': ['o:tw']};
+  const OWN_ARCS = STATIONS.flatMap(s => [...new Set(s.o.split('、').flatMap(o => OWN_KEYS[o.trim()] || []))].map(k => [k, s.c, null, 1]));
+  const ARCS = [...OWN_ARCS, ['NP08','o:cust'],['NP15','o:od','y'],
     ['o:na','NP01','g'],['o:rg','NP01','g'],['o:fy','NP01','y'],['o:od','o:vn','r'],['o:od','o:tw','g'],['o:od','o:cn','g'],['o:od','o:hv','g'],
     ['o:vn','o:sh','r'],['o:tw','o:sh','g'],['o:cn','o:sh','g'],['o:hv','o:sh','y'],['o:sh','o:cust','y'],['o:gm','o:od','y']];
   const RISK_AT = {'RK-031':'d1','RK-028':'s1','RK-025':'bom','RK-022':'s2','RK-019':'pk'};
@@ -1907,7 +1911,7 @@ const M3 = (() => {
       else RGS.push({x, z, r: 4.4, col: SC[l], alpha: .55});
       const n = Math.min(s.inn, 18);
       for (let k = 0; k < n; k++) box(x + (k % 3 - 1) * 1.4, z + 6.6 + (Math.floor(k / 3) % 2) * 1.4, 1.15, 1.15, 1.15, '#d9b98b', {y: Math.floor(k / 6) * 1.2, key, top: '#e8cca2'});
-      const nm = s.n.replace(SHORT[i], '').replace(/^[\s（(]+|[）)]+$/g, '').trim();
+      const nm = s.n.startsWith(SHORT[i]) ? s.n.slice(SHORT[i].length).trim() : s.n;
       // 前段名牌掛在藍線上方、後段名牌掛在綠線下方：兩條線的名牌各自成一排，不會交錯
       const bk = i >= NFRONT;
       lab(x, bk ? .3 : 10.5, bk ? z + 9.6 : z, `${light(l, '')}<b>${SHORT[i]}</b>${nm ? `<span class="nm">${nm}</span>` : ''}<span class="ct">${s.inn}</span>`, 'sg stn ' + (bk ? 'b' : 'f'), 'base', key, {c: SC[l], below: bk});
@@ -1940,7 +1944,7 @@ const M3 = (() => {
 
     // 交接串聯
     const at = k => k.startsWith('u:') ? [unit(k.slice(2)).cx, 3, unit(k.slice(2)).cz] : k.startsWith('o:') ? OPOS[k.slice(2)] : [SPOS[k][0], 5.4, SPOS[k][1]];
-    ARCS.forEach(([a, b, l0]) => ARS.push({A: at(a), B: at(b), l: l0 || sr(stn(b.startsWith('NP') ? b : a)), a, b}));
+    ARCS.forEach(([a, b, l0, own]) => ARS.push({A: at(a), B: at(b), l: l0 || sr(stn(b.startsWith('NP') ? b : a)), a, b, own: !!own}));
 
     // 風險圖釘與待決策信封
     Object.entries(RISK_AT).forEach(([rid, uid]) => { const r = RISKS.find(x => x.id === rid), u = unit(uid); if (r.l === 'g') return;
@@ -2040,7 +2044,8 @@ const M3 = (() => {
     RGS.forEach(drawRing);
     all.forEach(b => b._d = P(b.x, b.y + b.h / 2, b.z)[2]);
     all.sort((a, b) => a._d - b._d).forEach(drawBox);
-    if (st.show.arcs) ARS.forEach(a => { if (st.show.data || a.l !== 'g') drawArc(a); });
+    if (st.focus) ARS.forEach(a => { if (a.own && a.b === st.focus) drawArc(a); });
+    else if (st.show.arcs) ARS.forEach(a => { if (st.show.data || a.l !== 'g') drawArc(a); });
     st.root.classList.toggle('far', st.k < st.home.k * 1.35);
     const gv = st.k < (st.home.k + st.ghome.k) / 2;
     const vis = [], placed = [], fk = st.root.classList.contains('far') ? 1 : 0;
@@ -2091,8 +2096,18 @@ const M3 = (() => {
   function sheet(html) { const el = st.root.querySelector('.sheet'); el.innerHTML = `<button class="mb sx" onclick="M3.closeSheet()" aria-label="關閉">✕</button>` + html; el.classList.add('open'); }
   const row = (a, b) => `<div class="row2"><span>${a}</span><b>${b}</b></div>`;
   const li = (l, t, r, on) => `<div class="li" onclick="${on}">${light(l, '')}<span class="t">${t}</span><span class="small muted">${r}</span></div>`;
+  // 下方站點列：按一下只顯示該站對應單位的引導線並看站點明細；再按一次（或按 ✕、營運處全景）恢復
+  function setFocus(c) { st.focus = c || null; for (const b of st.root.querySelectorAll('.tl [data-st]')) b.classList.toggle('on', b.dataset.st === st.focus); }
+  function focusSt(c) {
+    if (st.focus === c) { setFocus(null); closeSheet(); return; }
+    open('st:' + c); setFocus(c);
+    const ps = [[SPOS[c][0], SPOS[c][1]], ...ARCS.filter(a => a[3] && a[1] === c).map(a => { const q = a[0].startsWith('u:') ? unit(a[0].slice(2)) : null; return q ? [q.cx, q.cz] : [OPOS[a[0].slice(2)][0], OPOS[a[0].slice(2)][2]]; })];
+    const xs = ps.map(q => q[0]), zs = ps.map(q => q[1]), span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + 40;
+    fly({tx: (Math.max(...xs) + Math.min(...xs)) / 2, tz: (Math.max(...zs) + Math.min(...zs)) / 2, k: st.home.k * Math.max(1, Math.min(2.2, 170 / span))});
+  }
   function open(key) {
     if (!key) return;
+    if (st.focus) setFocus(null);
     const [t, id] = key.split(':');
     if (t === 'risk') return riskDrawer(id);
     if (t === 'dec') return go('decision/' + id);
@@ -2112,10 +2127,11 @@ const M3 = (() => {
     if (t === 'st') {
       const s = stn(id), l = sr(s), cs = CASES.filter(c => c.st.startsWith(id)), own = ARCS.filter(a => a[1] === id && a[0].startsWith('u:')).map(a => unit(a[0].slice(2)).n);
       fly({tx: SPOS[id][0], tz: SPOS[id][1] + 4, k: Math.max(st.k, st.home.k * 2.4)});
-      return sheet(`<div class="small muted">${s.c}・${s.o}${own.length ? '・' + own.join('、') : ''}</div><h3>${s.n} ${light(l, s.nodata ? '無關卡日期' : undefined)}</h3>
+      return sheet(`<div class="small muted">${s.c}</div><h3>${s.n} ${light(l, s.nodata ? '無關卡日期' : undefined)}</h3>
+        ${row('對應單位', s.o)}${/IE生技|品質|製造處/.test(s.o) ? '<div class="note" style="margin-top:4px">IE生技、品質、製造處在地圖上先連到窗簾台灣製造處（待確認）。</div>' : ''}
         ${row('標準天數', s.std + ' 工作天')}${row('在站件數', s.inn + ' 件')}${row('平均停留', s.avg == null ? '—' : s.avg + ' 天（' + (s.avg / s.std).toFixed(2) + '×）')}${row('超時件數', s.ov + ' 件')}
         ${s.nodata ? '<div class="note">monday 沒有本站關卡日期，平台改用 RD 標準天數（預設 20）判斷。</div>' : ''}
-        ${cs.length ? '<div class="sec">本站案件（示意）</div>' + cs.map(c => li(c.l, `${c.id} ${c.nm}`, c.why.join('；') || '—', `stationDrawer('${id}')`)).join('') : ''}
+        ${cs.length ? `<div class="sec">本站案件（${LIVE.on ? 'monday 真實資料' : '示意資料'}）</div>` + cs.map(c => li(c.l, `${c.id} ${c.nm}`, c.why.join('；') || '—', `stationDrawer('${id}')`)).join('') : ''}
         <div class="acts"><button class="btn pri" onclick="stationDrawer('${id}')">本站全部案件</button><button class="btn" onclick="go('flow')">流程串接圖</button></div>`);
     }
     if (key === 'z:campus') return act('home');
@@ -2234,7 +2250,7 @@ const M3 = (() => {
       const g = e.target.closest('[data-go]'); if (g && g.closest('.lbs')) return open(g.dataset.go);
       const a = e.target.closest('[data-a]'); if (a) return act(a.dataset.a);
       const r = e.target.closest('[data-r]'); if (r) { const [x, z] = REG[r.dataset.r]; return fly({tx: x, tz: z, k: st.home.k * (r.dataset.r === 'line' ? 1.7 : 2)}); }
-      const s = e.target.closest('[data-st]'); if (s) return open('st:' + s.dataset.st);
+      const s = e.target.closest('[data-st]'); if (s) return focusSt(s.dataset.st);
       if (e.target.closest('.toast')) { st.root.querySelector('.toast').classList.remove('open'); if (!e.target.closest('.tx')) go('decision/DR-1214-01'); }
     });
     st.onResize = () => { if (st) { size(); } };
@@ -2244,7 +2260,7 @@ const M3 = (() => {
     // 圖例不自動彈出（2026-12-18 使用者指示）：需要時點左下「ⓘ 圖例」打開
   }
   function stop() { if (!st) return; cancelAnimationFrame(st.raf); clearTimeout(st.toastT); removeEventListener('resize', st.onResize); st = null; }
-  function closeSheet() { if (st) st.root.querySelector('.sheet').classList.remove('open'); }
+  function closeSheet() { if (st) { st.root.querySelector('.sheet').classList.remove('open'); if (st.focus) setFocus(null); } }
   return {start, stop, open, act, closeSheet, sr, SC, SHORT, units: () => UN, DNAME};
 })();
 
