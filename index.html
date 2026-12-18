@@ -252,6 +252,7 @@ main.full{padding:0}
 #omap .node rect.box{fill:#fff;stroke:#d6dbe6;stroke-width:1.2;transition:stroke .15s}
 #omap .node:hover rect.box{stroke:var(--accent);stroke-width:2}
 #omap .node.v1 rect.box{stroke:var(--accent);stroke-width:2.6}
+#omap .node.ext rect.box{fill:#fffdf9;stroke:#d9a96b;stroke-dasharray:5 4}
 #omap .node.sel rect.box{stroke:var(--ink);stroke-width:2.6}
 #omap .nm{font-size:13px;font-weight:700;fill:var(--ink)}
 #omap .hd{font-size:11px;fill:var(--ink2)}
@@ -1710,13 +1711,13 @@ const PHASE = {pm:1, rd:1, na:2, rg:2, fy:2, od:2, cust:2, vn:3, tw:3, cn:3, hv:
 const phaseLbl = id => PHASE[id] ? `第${'一二三四'[PHASE[id] - 1]}階段` : '階段待定';
 const O_LANES = [{y: 40, h: 200, t: '市場與品牌'}, {y: 250, h: 300, t: '核心價值鏈'}, {y: 560, h: 180, t: '集團支援與治理'}];
 const O_NW = 170, O_NH = 60;
-const O_XY = {na: [200, 110], rg: [420, 110], fy: [640, 110], pm: [300, 300], rd: [300, 440], od: [540, 300], vn: [790, 262], tw: [790, 332], cn: [790, 402], hv: [790, 472], sh: [1020, 300], cust: [1215, 300],
-  fin: [90, 620], esg: [330, 620], ci: [570, 620], gm: [810, 620], au: [1050, 620]};
+const O_XY = {na: [200, 110], rg: [420, 110], fy: [640, 110], pm: [300, 300], rd: [300, 440], od: [540, 300], vn: [790, 262], tw: [790, 332], cn: [790, 402], hv: [790, 472], sh: [1000, 300], cust: [1210, 300],
+  fin: [90, 620], esg: [330, 620], ci: [570, 620], gm: [810, 620], au: [1000, 620]};
 const O_E = [
   ['na', 'pm', '需求／開發提案', 'g'], ['rg', 'pm', '', 'g'], ['fy', 'pm', '', 'y'],
   ['pm', 'rd', '工程樣・測試', 'r'], ['pm', 'od', '量產移轉・齊套 84.2%', 'y'],
   ['od', 'vn', '準交 86%', 'r'], ['od', 'tw', '', 'g'], ['od', 'cn', '', 'g'], ['od', 'hv', '', 'g'],
-  ['vn', 'sh', '', 'r'], ['tw', 'sh', '', 'g'], ['cn', 'sh', '', 'g'], ['hv', 'sh', '', 'y'], ['sh', 'cust', '到港 6/8', 'y'],
+  ['vn', 'sh', '', 'r'], ['tw', 'sh', '', 'g'], ['cn', 'sh', '', 'g'], ['hv', 'sh', '', 'y'], ['sh', 'cust', '到港 6/8', 'y'], ['cust', 'na', '詢價・下單', 'g', 'top'],
   ['gm', 'od', '原物料・T1 延誤', 'y']
 ];
 const O_V1 = ['pm'];
@@ -1728,11 +1729,19 @@ function oGlyph(l, cx, cy, s = 6, pulse = false) {
 function orgSvg() {
   let h = '';
   const lc = ['#f3f7ff', '#fbfaf3', '#f4fbf7'];
-  O_LANES.forEach((l, i) => { h += `<rect x="10" y="${l.y}" width="1380" height="${l.h}" rx="14" fill="${lc[i]}"/><text class="lane-lbl" x="30" y="${l.y + 24}">${l.t}</text>`; });
+  O_LANES.forEach((l, i) => { h += `<rect x="10" y="${l.y}" width="1175" height="${l.h}" rx="14" fill="${lc[i]}"/><text class="lane-lbl" x="30" y="${l.y + 24}">${l.t}</text>`; });
+  h += `<rect x="1195" y="40" width="195" height="510" rx="14" fill="#fff8f0" stroke="#e8c9a3" stroke-dasharray="6 5"/><text class="lane-lbl" x="1212" y="64">外部客戶</text>
+    <text x="1292" y="396" text-anchor="middle" font-size="11" fill="#9a7a55">客戶不是集團單位</text><text x="1292" y="412" text-anchor="middle" font-size="11" fill="#9a7a55">需求從這裡進、貨物送到這裡</text>`;
   h += `<g class="otop" style="cursor:pointer"><rect x="520" y="6" width="360" height="30" rx="15" fill="#1d2433"/><text x="700" y="26" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">董事長・總經理 ── 待決策 ${ORG_DEC.length} 件</text></g>`;
   const P0 = Object.fromEntries(ORG_U.map(u => [u.id, {x: O_XY[u.id][0], y: O_XY[u.id][1]}]));
-  O_E.forEach(([a, b, l, r]) => {
+  O_E.forEach(([a, b, l, r, how]) => {
     const A = P0[a], B = P0[b]; let x1, y1, x2, y2;
+    if (how === 'top') {  // 從上方繞回：客戶 → 北美市場銷售處
+      x1 = A.x + O_NW / 2; y1 = A.y; x2 = B.x + O_NW / 2; y2 = B.y; const yt = 82;
+      h += `<path class="edge flow ${r === 'g' ? '' : r}" d="M${x1},${y1} V${yt + 12} Q${x1},${yt} ${x1 - 12},${yt} H${x2 + 12} Q${x2},${yt} ${x2},${yt + 12} V${y2}"/>`;
+      const lx = (x1 + x2) / 2, w = l.length * 11 + 16; h += `<g class="elbl"><rect x="${lx - w / 2}" y="${yt - 11}" width="${w}" height="22" rx="11"/><text x="${lx}" y="${yt + 4}" text-anchor="middle">${l}</text></g>`;
+      return;
+    }
     const vert = B.y > A.y + O_NH || A.y > B.y + O_NH;
     if (B.y > A.y + O_NH) { x1 = A.x + O_NW / 2; y1 = A.y + O_NH; x2 = B.x + O_NW / 2; y2 = B.y; }
     else if (A.y > B.y + O_NH) { x1 = A.x + O_NW / 2; y1 = A.y; x2 = B.x + O_NW / 2; y2 = B.y + O_NH; }
@@ -1740,11 +1749,11 @@ function orgSvg() {
     const mx = (x1 + x2) / 2;
     const d = vert ? `M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}` : `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
     h += `<path class="edge flow ${r === 'g' ? '' : r}" d="${d}"/>`;
-    if (l) { const lx = (x1 + x2) / 2, ly = (y1 + y2) / 2, w = l.length * 11 + 16; h += `<g class="elbl"><rect x="${lx - w / 2}" y="${ly - 11}" width="${w}" height="22" rx="11"/><text x="${lx}" y="${ly + 4}" text-anchor="middle">${l}</text></g>`; }
+    if (l) { const w = l.length * 11 + 16, lx = (x1 + x2) / 2, ly = (y1 + y2) / 2 - (!vert && x2 - x1 < w + 10 ? O_NH / 2 + 14 : 0); h += `<g class="elbl"><rect x="${lx - w / 2}" y="${ly - 11}" width="${w}" height="22" rx="11"/><text x="${lx}" y="${ly + 4}" text-anchor="middle">${l}</text></g>`; }
   });
   ORG_U.forEach(u => {
     const p = P0[u.id], col = {g: 'var(--good)', y: '#e0a000', r: 'var(--crit)'}[u.risk], n = u.issues.length, v1 = O_V1.includes(u.id);
-    h += `<g class="node ${v1 ? 'v1' : ''}" data-id="${u.id}" transform="translate(${p.x},${p.y})">
+    h += `<g class="node ${v1 ? 'v1' : ''}${u.id === 'cust' ? ' ext' : ''}" data-id="${u.id}" transform="translate(${p.x},${p.y})">
       ${v1 ? `<g transform="translate(0,-19)"><rect width="74" height="17" rx="8.5" fill="var(--accent)"/><text x="37" y="12.5" font-size="10.5" fill="#fff" text-anchor="middle" font-weight="700">第一階段 v1</text></g>` : ''}
       <rect class="box" width="${O_NW}" height="${O_NH}" rx="12"/>
       <rect width="5" height="${O_NH - 16}" x="0" y="8" rx="2" fill="${col}"/>
