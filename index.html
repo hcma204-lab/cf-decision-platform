@@ -1796,7 +1796,7 @@ const M3 = (() => {
   ];
   const ZONES = {curt:[-98,-52], dev:[-48,-6], bd:[-2,38], di:[42,98]}, Z0 = -66, Z1 = -12;
   // 交接串聯：各站對應單位 → 站點（依站點「對應單位」欄自動產生，第三欄 1＝對應單位引導線）
-  // IE生技、品質屬製造處，地圖上沒有獨立建築，先連到窗簾台灣製造處（待確認）
+  // IE生技、品質屬製造處，地圖上沒有獨立建築，連到窗簾台灣製造處（2026-12-18 使用者確認）
   const OWN_KEYS = {'窗簾營運部': ['u:s1', 'u:s2', 'u:s3'], '專案管理課': ['u:pm'], '研發文管課': ['u:dcc'], '窗簾開發部': ['u:d1', 'u:d2', 'u:d3'],
     '包裝': ['u:pk'], 'IE生技': ['o:tw'], '品質': ['o:tw'], '製造處（下游）': ['o:tw']};
   const OWN_ARCS = STATIONS.flatMap(s => [...new Set(s.o.split('、').flatMap(o => OWN_KEYS[o.trim()] || []))].map(k => [k, s.c, null, 1]));
@@ -2128,7 +2128,7 @@ const M3 = (() => {
       const s = stn(id), l = sr(s), cs = CASES.filter(c => c.st.startsWith(id)), own = ARCS.filter(a => a[1] === id && a[0].startsWith('u:')).map(a => unit(a[0].slice(2)).n);
       fly({tx: SPOS[id][0], tz: SPOS[id][1] + 4, k: Math.max(st.k, st.home.k * 2.4)});
       return sheet(`<div class="small muted">${s.c}</div><h3>${s.n} ${light(l, s.nodata ? '無關卡日期' : undefined)}</h3>
-        ${row('對應單位', s.o)}${/IE生技|品質|製造處/.test(s.o) ? '<div class="note" style="margin-top:4px">IE生技、品質、製造處在地圖上先連到窗簾台灣製造處（待確認）。</div>' : ''}
+        ${row('對應單位', s.o)}${/IE生技|品質|製造處/.test(s.o) ? '<div class="note" style="margin-top:4px">IE生技、品質、製造處在地圖上連到窗簾台灣製造處。</div>' : ''}
         ${row('標準天數', s.std + ' 工作天')}${row('在站件數', s.inn + ' 件')}${row('平均停留', s.avg == null ? '—' : s.avg + ' 天（' + (s.avg / s.std).toFixed(2) + '×）')}${row('超時件數', s.ov + ' 件')}
         ${s.nodata ? '<div class="note">monday 沒有本站關卡日期，平台改用 RD 標準天數（預設 20）判斷。</div>' : ''}
         ${cs.length ? `<div class="sec">本站案件（${LIVE.on ? 'monday 真實資料' : '示意資料'}）</div>` + cs.map(c => li(c.l, `${c.id} ${c.nm}`, c.why.join('；') || '—', `stationDrawer('${id}')`)).join('') : ''}
