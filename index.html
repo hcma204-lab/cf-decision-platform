@@ -441,7 +441,7 @@ const CASES = [
   {id:'示-D2609-012', nm:'立式百葉 PVC 新料', cust:'客戶 C', st:'NP11 RD9 技術移轉', unit:'專案管理課', pm:'PM 陳', due:'2026-12-30', l:'g', why:[], days:4, std:10}
 ];
 /* 真實資料：本機平台的 monday 同步器（sync.py → data/shared.db）。有資料時以真實值取代研發前段站點 NP01～NP08 與開發案清單 */
-const LIVE = {on: false, at: '', n: 0, stale: 0, lights: null, state: null, ecr: null, dr: null, cap: null};
+const LIVE = {on: false, at: '', n: 0, stale: 0, lights: null, state: null, ecr: null, dr: null, cap: null, erp: null, erpState: null};
 const CASES_DEMO = CASES.map(c => ({...c}));
 const CAP_LIVE = {};
 /* 人力負荷的每人標準件數以「指標參數設定」L3 的生效值為準（總經理核定後立即反映） */
@@ -540,7 +540,7 @@ const HEALTH = [
   {n:'activity log（變更紀錄）', id:'各主要看板', src:'monday', f:'每日', at:'—', l:'n', note:'第二階段才讀取', conn:'none'},
   {n:'詢價／報價／接單', id:'業務 Excel 標準範本', src:'Excel', f:'每週上傳', at:'12-08', l:'g', note:'', conn:'demo'},
   {n:'財務處月報', id:'財務月報檔', src:'財務月報', f:'每月 10 日前', at:'12-09', l:'g', note:'細度：通路＋客戶', conn:'demo'},
-  {n:'訂單到出貨', id:'EPICOR', src:'ERP', f:'每日', at:'—', l:'n', note:'資訊單位尚未開放 API', conn:'none'}
+  {n:'ERP 同步器：銷售訂單（訂單與交付）', id:'Epicor 銷售訂單 API（ERP 管理者開放，唯讀）', src:'ERP', f:'每小時（ERP 07:20～19:20 更新）', at:'—', l:'n', note:'需從本機平台開啟，且 .env 有 ERP_API_KEY', conn:'off', erp:true}
 ];
 const CONN_LBL = {live:['已連線・真實資料','cn-live'], demo:['示意資料・未連線','cn-demo'], none:['未接入','cn-none'], off:['可連線・需本機啟動','cn-none']};
 /* monday 即時檢查：本機啟動且 .env 有 monday 金鑰時，經 server.py 唯讀代讀各看板筆數與最後異動時間 */
@@ -561,6 +561,19 @@ async function monHealthLoad(force) {
 }
 const fmtTs = d => { const t = new Date(d), z = n => String(n).padStart(2, '0'); return `${z(t.getMonth() + 1)}-${z(t.getDate())} ${z(t.getHours())}:${z(t.getMinutes())}`; };
 function healthRow(h) {
+  if (h.erp) {
+    const E = LIVE.erp, S = LIVE.erpState || {};
+    const btn = window.CF_LOCAL && CF_LOCAL.erp ? ` <button class="btn" onclick="erpSync(this)" ${S.running ? 'disabled' : ''}>${S.running ? '同步中…' : '立即同步 ERP'}</button>` : '';
+    if (!E) return Object.assign({}, h, S.running ? {conn: 'off', l: 'n', note: 'ERP 第一次全量下載中（約 15 分鐘）' + (S.step ? '：' + esc(S.step) : '') + btn}
+      : S.error ? {l: 'r', note: '同步失敗：' + esc(S.error) + btn} : {note: h.note + btn});
+    const src = E.source || {}, A = E.anomalies, late = src.importedAt && (Date.now() - new Date(src.importedAt)) > 3 * 3600e3 && new Date().getHours() >= 9 && new Date().getHours() <= 20;
+    return Object.assign({}, h, {conn: 'live', at: fmtTs(E.synced_at), l: S.error || src.lastError ? 'r' : late || src.open_missing ? 'y' : 'g',
+      note: `ERP 資料 ${src.importedAt ? fmtTs(src.importedAt) : '—'} 寫入，共 ${(src.rows || 0).toLocaleString()} 筆訂單行（本機 ${(src.local_rows || 0).toLocaleString()}）；未結 ${E.open.lines.toLocaleString()} 行／${E.open.orders} 張訂單`
+        + `；<b>疑似該結未結（逾期 > ${E.thresholds.stale_days} 天）${A.stale_open.lines} 行／${A.stale_open.orders} 張</b>；訂單日期異常（超過一年後）${A.future_order_date} 行`
+        + (A.closed_unshipped ? `；已結未出貨 ${A.closed_unshipped} 行` : '') + (A.neg_unshipped ? `；超量出貨 ${A.neg_unshipped} 行` : '')
+        + (src.open_missing ? `；${src.open_missing} 行本機為未結但 ERP 已不在未結清單（下次全量更新修正）` : '')
+        + (src.lastError ? '；ERP 端錯誤：' + esc(src.lastError) : '') + (late ? '；ERP 資料超過 3 小時未更新' : '') + (S.error ? '；最近一次同步失敗：' + esc(S.error) : '') + btn});
+  }
   if (h.sync) {
     if (!LIVE.on) return LIVE.state && LIVE.state.error ? Object.assign({}, h, {l: 'r', note: '同步失敗：' + esc(LIVE.state.error)}) : h;
     const L = LIVE.lights || {};
@@ -684,18 +697,18 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
    ===================================================================== */
 /* 左側選單：每個入口只放一件事；同類頁面收進入口，在頁面上方用分頁切換。
    項目格式：[路由, 名稱] 或 [第一頁路由, 入口名稱, [分頁路由...]] */
-const TN = {strategy: '策略執行', pain: '經營痛點', leading: '領先指標', division: '處級駕駛艙', flow: '流程串接', capacity: '人力負荷', risks: '風險',
+const TN = {strategy: '策略執行', pain: '經營痛點', leading: '領先指標', division: '處級駕駛艙', flow: '流程串接', orders: '訂單與交付', capacity: '人力負荷', risks: '風險',
   'dept/curt': '窗簾營運部', 'dept/dev': '窗簾開發部', 'dept/bd': '商業設計部', 'dept/rdc': '研發中心', 'dept/di': '直屬單位', org: '組織流程地圖', map: '3D 營運地圖',
   standards: '指標參數設定', health: '資料健康', apps: '單位管理頁', 'standards/kpi': '單位 KPI', 'standards/case': '案件時效', 'standards/dp': '決策點與層級', 'standards/risk': '風險分級',
   'standards/rule': '負荷、通知與彙總', 'standards/all': '全部 158 項'};
-const G_GOAL = ['strategy', 'pain', 'leading'], G_OPS = ['division', 'flow', 'capacity', 'risks'], G_MAP = ['org', 'map'], G_SYS = ['standards', 'health', 'apps'];
+const G_GOAL = ['strategy', 'pain', 'leading'], G_OPS = ['division', 'flow', 'orders', 'capacity', 'risks'], G_MAP = ['org', 'map'], G_SYS = ['standards', 'health', 'apps'];
 const G_DEPT = ['dept/curt', 'dept/dev', 'dept/bd', 'dept/rdc', 'dept/di'], G_STD = ['standards/kpi', 'standards/case', 'standards/dp', 'standards/risk', 'standards/rule', 'standards/all'];
 const NAV = {
-  chair: [['高層', [['home', '集團總覽'], ['decisions', '待我決策'], ['strategy', '策略與改善', G_GOAL], ['risks', '風險'], ['org', '營運地圖', G_MAP]]]],
+  chair: [['高層', [['home', '集團總覽'], ['decisions', '待我決策'], ['strategy', '策略與改善', G_GOAL], ['orders', '訂單與交付'], ['risks', '風險'], ['org', '營運地圖', G_MAP]]]],
   gm:    [['高層', [['home', '集團總覽'], ['decisions', '決策'], ['strategy', '策略與改善', G_GOAL], ['org', '營運地圖', G_MAP]]], ['處部', [['division', '商品營運處', G_OPS], ['dept/curt', '各部', G_DEPT]]], ['管理', [['standards', '設定與資料', G_SYS], ['users', '帳號與權限']]]],
   get dept() { return [['本部', [['dept/' + MYDEPT, myDeptNm()], ['decisions', '決策']]], ['參考', [['division', '商品營運處', G_OPS], ['standards', '指標參數設定']]]]; },
   pm:    [['我的工作', [['pm', '我的開發案'], ['decisions', '我發起的決策']]]],
-  admin: [['設定維護', [['users', '帳號與權限'], ['standards/rd', 'RD 站點標準天數'], ['standards/kpi', '指標與判斷標準', G_STD], ['health', '資料健康'], ['apps', '單位管理頁']]], ['檢視', [['home', '集團總覽'], ['division', '商品營運處', ['division', 'flow']], ['org', '營運地圖', G_MAP]]]]
+  admin: [['設定維護', [['users', '帳號與權限'], ['standards/rd', 'RD 站點標準天數'], ['standards/kpi', '指標與判斷標準', G_STD], ['health', '資料健康'], ['apps', '單位管理頁']]], ['檢視', [['home', '集團總覽'], ['division', '商品營運處', ['division', 'flow', 'orders']], ['org', '營運地圖', G_MAP]]]]
 };
 /* 目前路由屬於哪個入口（含分頁） */
 const navOf = r => { for (const [, items] of NAV[ROLE]) for (const it of items) if (it[0] === r || (it[2] && it[2].includes(r))) return it; return null; };
@@ -1001,6 +1014,73 @@ P.leading = () => {
 };
 
 /* =====================================================================
+   訂單與交付（ERP 銷售訂單，erp_sync.py 彙總；客戶以 ERP 代號呈現）
+   ===================================================================== */
+const usdK = v => v >= 1e6 ? 'USD ' + (v / 1e6).toFixed(2) + 'M' : 'USD ' + Math.round(v / 1e3).toLocaleString() + 'K';
+const pctTxt = v => v == null ? '—' : (v > 0 ? '+' : '') + v + '%';
+function hbars(rows, max, fmt) {  // rows: [label, value, tip]
+  return rows.map(([n, v, tip]) => `<div style="display:flex;align-items:center;gap:8px;margin:5px 0" data-tip="${esc(tip || n + '：' + fmt(v))}"><span style="width:92px;font-size:12.5px">${esc(n)}</span>
+    <div style="flex:1;background:var(--grid);height:14px;border-radius:3px"><div style="width:${max ? Math.max(v / max * 100, v ? 1.5 : 0) : 0}%;height:14px;border-radius:3px;background:var(--seq450)"></div></div><span class="num small" style="width:96px;text-align:right">${fmt(v)}</span></div>`).join('');
+}
+function orderDrawer(o) {
+  const x = (LIVE.erp ? LIVE.erp.overdue.list : []).find(y => String(y.o) === String(o)); if (!x) return;
+  openDrawer(`<h3>訂單 ${x.o} ${light(x.l)}</h3><table>
+    <tr><td>客戶代號</td><td>${esc(x.c)}${x.top5 ? ' <span class="pill">前 5 大客戶</span>' : ''}</td></tr><tr><td>客戶 PO</td><td>${esc(x.po || '—')}</td></tr>
+    <tr><td>最早承諾出貨日</td><td class="num">${x.req}</td></tr><tr><td>逾期</td><td class="num">${x.d} 天</td></tr>
+    <tr><td>逾期訂單行</td><td class="num">${x.n} 行（未備貨 ${x.unp} 行）</td></tr>${canFin() ? `<tr><td>逾期未出貨金額</td><td class="num">${usdK(x.usd)}</td></tr>` : ''}</table>
+    <div class="note">未備貨＝還沒開包裝單；已開包裝單但逾期，可能是等櫃或出貨還沒在 ERP 過帳（待 ERP 管理者確認）。明細請到 ERP 查訂單 ${x.o}。</div>`);
+}
+P.orders = () => {
+  const E = LIVE.erp, S = LIVE.erpState || {}, fin = canFin();
+  const head = `<div class="crumb">商品營運處 › 訂單與交付</div><h2>訂單與交付</h2>`;
+  if (!E) return head + `<div class="note">${window.CF_LOCAL && CF_LOCAL.erp ? (S.running ? 'ERP 第一次全量下載中（約 15 分鐘），完成後自動顯示。' + (S.step ? '目前：' + esc(S.step) : '') : S.error ? '同步失敗：' + esc(S.error) : '還沒有 ERP 資料，請到資料健康頁按「立即同步 ERP」。')
+    : '這一頁顯示 ERP（Epicor）真實訂單資料，需從本機平台開啟，且 .env 有 ERP_API_KEY。'}</div>`;
+  const O = E.overdue, B = E.backlog, T = E.thresholds, ol = E.otd_last, D = E.due7;
+  const tile = (n, v, l, foot, tip, lb) => `<div class="card kpi bar-l ${l}" data-tip="${esc(tip)}"><div class="lab">${n}</div><div class="val num">${v}</div><div class="foot">${light(l, lb)}<span class="muted">${foot}</span></div></div>`;
+  const bm = B.months.map(([m, v, n]) => [m, fin ? v : n, `${m}：${n} 行${fin ? '，' + usdK(v) : ''}`]);
+  const otd = E.otd.filter(x => x[1]), it = E.intake.slice(-13, -1), sh = E.ship.slice(-13, -1);
+  const yoy = (a, i) => { const p = E.intake[E.intake.length - 13 - (12 - i)]; return p && p[1] ? Math.round((a / p[1] - 1) * 100) : null; };
+  return head + `<p class="sub">ERP 銷售訂單，每小時同步（ERP ${fmtTs(E.source.importedAt)} 資料；平台 ${fmtTs(E.synced_at)} 同步）。逾期＝承諾出貨日（RequestDate）已過仍有未出貨數量。燈號門檻為<b>預填</b>，待主管確認。客戶以 ERP 客戶代號顯示${fin ? '' : '；金額只有財務權限看得到，這個身分只看件數'}。</p>
+  <div class="grid g4">
+    ${tile('逾期未出貨訂單', O.orders + ' 張', O.l, `未備貨 ${O.unpacked.orders} 張`, `承諾出貨日已過、仍有未出貨：${O.lines} 行／${O.orders} 張${fin ? '，' + usdK(O.usd) : ''}。紅：未備貨逾期 > ${T.overdue_red_days} 天或前 5 大客戶未備貨逾期。${O.why.join('；')}`)}
+    ${tile(`${T.due_soon_days} 天內到期未備貨`, D.orders + ' 張', D.l, `${D.lines} 行`, `承諾出貨日在 ${T.due_soon_days} 天內，還沒開包裝單`)}
+    ${tile('準交率（上個月）', ol ? `${ol[5]}%` : '—', E.otd_l, ol ? `對客戶需求日・出貨日基準 ${ol[3]}%` : '樣本不足', `${ol ? ol[0] + '，' + ol[1] + ' 行' : ''}出貨完成。對客戶需求日（NeedByDate）${ol ? ol[5] : '—'}%；對 ERP 出貨日（RequestDate）${ol ? ol[3] : '—'}%。實際出貨日中位數比 RequestDate 晚 14 天、比 NeedByDate 晚 3 天，與 API 文件說明不符，${E.otd_basis}，確認前不給燈號。`, '基準待確認')}
+    ${tile('在手訂單', fin ? usdK(B.usd) : E.open.lines.toLocaleString() + ' 行', 'n', `${E.open.orders} 張・${E.open.customers} 家`, '未結訂單行的未出貨數量 × 單價（USD）；領先指標，不給燈號', '不給燈號')}
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>逾期拆解</h3><table><tr><th></th><th class="num">訂單</th><th class="num">行</th>${fin ? '<th class="num">金額</th>' : ''}</tr>
+      ${[['未備貨（未開包裝單）', O.unpacked], ['已開包裝單、未出貨', O.packed], ['其中前 5 大客戶未備貨', O.top5], ['已過客戶需求日仍未出貨', O.past_need || {orders: '—', lines: '—', usd: 0}]].map(([n, g]) => `<tr><td>${n}</td><td class="num">${g.orders}</td><td class="num">${g.lines}</td>${fin ? `<td class="num">${usdK(g.usd)}</td>` : ''}</tr>`).join('')}</table>
+      <div style="margin-top:10px">${hbars(Object.entries(O.buckets), Math.max(...Object.values(O.buckets)), v => v + ' 行')}</div>
+      <div class="small muted" style="margin-top:6px">逾期以 ERP 出貨日（RequestDate）判斷；實測 RequestDate 比較像備貨完成日，所以「未備貨逾期」是最可靠的延誤訊號，已開包裝單仍逾期多半是等櫃或等出貨（待 ERP 管理者確認）。逾期超過 ${T.stale_days} 天的 ${E.anomalies.stale_open.lines} 行視為該結未結，列在資料健康頁，不算進燈號。</div></div>
+    <div class="card"><h3>在手訂單依承諾出貨月</h3>${hbars(bm, Math.max(...bm.map(x => x[1])), v => fin ? usdK(v) : v + ' 行')}
+      <div class="small muted" style="margin-top:6px">前 5 大客戶占在手 ${B.top5_share}%（${E.top5_rule}）。外購 BTO ${B.make.BTO ? B.make.BTO[1].toLocaleString() : 0} 行、自製 MTO ${B.make.MTO ? B.make.MTO[1].toLocaleString() : 0} 行。${Object.keys(B.cur).length > 1 ? '另有非美金在手：' + Object.entries(B.cur).filter(([k]) => k !== 'USD').map(([k, v]) => fin ? `${k} ${v.toLocaleString()}` : k).join('、') + '（未換算，不併入）。' : ''}</div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>逾期訂單（${O.orders_total} 張，依燈號與逾期天數排序，顯示前 ${Math.min(30, O.list.length)} 張）</h3>
+    <table><tr><th>訂單</th><th>客戶</th><th>客戶 PO</th><th class="num">承諾出貨日</th><th class="num">逾期天數</th><th class="num">逾期行（未備貨）</th>${fin ? '<th class="num">未出貨金額</th>' : ''}<th>燈號</th></tr>
+    ${O.list.slice(0, 30).map(x => `<tr class="click" onclick="orderDrawer('${x.o}')"><td class="num">${x.o}</td><td>${esc(x.c)}${x.top5 ? ' <span class="pill">前 5 大</span>' : ''}</td><td>${esc(x.po || '—')}</td><td class="num">${x.req}</td><td class="num">${x.d}</td><td class="num">${x.n}（${x.unp}）</td>${fin ? `<td class="num">${usdK(x.usd)}</td>` : ''}<td>${light(x.l)}</td></tr>`).join('')}</table></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>準交率月趨勢（%） ${light('n', '基準待確認')}</h3>${otd.length > 1 ? lineChart([{n: '對客戶需求日', v: otd.map(x => x[5]), c: 'var(--s1)'}, {n: '對 ERP 出貨日', v: otd.map(x => x[3]), c: 'var(--s2)'}], otd.map(x => x[0]), {unit: '%', w: 520}) : '<div class="note">樣本不足</div>'}
+      <div class="small muted">實際出貨日中位數比 RequestDate（API 文件稱「我方承諾出貨日」）晚 14 天、比 NeedByDate（客戶要求交期）晚 3 天，RequestDate 看起來比較像備貨完成日；${esc(E.otd_basis)}，確認前不給燈號。部分出貨以最後一次出貨日判斷；改期以改期後日期計（平台 ${esc(E.reqchg.since || '')} 起自己記錄改期）。</div></div>
+    ${fin ? `<div class="card"><h3>接單與出貨（千美元，近 12 個完整月）</h3>${lineChart([{n: '接單', v: it.map(x => Math.round(x[1] / 1e3)), c: 'var(--s2)'}, {n: '出貨', v: sh.map(x => Math.round(x[1] / 1e3)), c: 'var(--s3)'}], it.map(x => x[0]), {unit: 'K', w: 520})}
+      <div class="small muted">接單依訂單日期、出貨依最後出貨日期歸月；去年同期：${it.slice(-3).map((x, i) => `${x[0]} ${pctTxt(yoy(x[1], 9 + i))}`).join('、')}。</div></div>`
+      : `<div class="card"><h3>接單件數（近 12 個完整月）</h3>${lineChart([{n: '接單', v: it.map(x => x[2]), c: 'var(--s2)'}], it.map(x => x[0]), {unit: ' 張', w: 520})}</div>`}
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>客戶動能（近 4 季出貨 vs 去年同期）</h3><table><tr><th>客戶</th><th class="num">近 4 季</th><th class="num">變化</th><th class="num">最後下單</th><th>燈號</th></tr>
+      ${E.cust_trend.map(c => `<tr><td>${esc(c.c)}${c.top5 ? ' <span class="pill">前 5 大</span>' : ''}</td><td class="num">${fin ? usdK(c.now) : '—'}</td><td class="num">${pctTxt(c.pct)}</td><td class="num">${c.last_days == null ? '—' : c.last_days + ' 天前'}</td><td>${light(c.l)}</td></tr>`).join('')}</table>
+      <div class="small muted" style="margin-top:6px">出貨衰退 ≥ 10% 黃、≥ 30% 紅（預填）。對應 CRM 討論稿「客戶健康度」的業績面向。</div></div>
+    <div class="card"><h3>在手訂單客戶與產品線</h3><table><tr><th>客戶</th><th class="num">在手行</th>${fin ? '<th class="num">在手金額</th><th class="num">其中逾期</th>' : ''}</tr>
+      ${B.cust.slice(0, 8).map(c => `<tr><td>${esc(c.c)}${c.top5 ? ' <span class="pill">前 5 大</span>' : ''}</td><td class="num">${c.n.toLocaleString()}</td>${fin ? `<td class="num">${usdK(c.usd)}</td><td class="num">${c.od ? usdK(c.od) : '—'}</td>` : ''}</tr>`).join('')}</table>
+      <div style="margin-top:10px">${hbars(B.prod.map(([n, v]) => [n, v]), B.prod.length ? B.prod[0][1] : 0, v => fin ? usdK(v) : Math.round(v / (B.usd || 1) * 100) + '%')}</div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>其他訊號</h3><table>
+    <tr><td>交期改期（近 30 天）</td><td class="num">${E.reqchg.changed30.lines} 行／${E.reqchg.changed30.orders} 張</td><td class="small muted">平台 ${esc(E.reqchg.since || '')} 起每小時比對承諾出貨日；同一行改 2 次以上 ${E.reqchg.multi.lines} 行</td></tr>
+    <tr><td>出貨到客戶需求日緩衝 &lt; ${E.buffer.warn} 天</td><td class="num">${E.buffer.lt} 行</td><td class="small muted">客戶需求日 − 承諾出貨日，中位數 ${E.buffer.med} 天；其中相同日期 ${E.buffer.eq0} 行。NeedByDate 是否為客戶到貨日待 ERP 管理者確認</td></tr>
+    <tr><td>取消率（近 3 個月接單）</td><td class="num">${(() => { const c = E.cancel.slice(-3), a = c.reduce((x, y) => x + y[1], 0), b = c.reduce((x, y) => x + y[2], 0); return a ? (b / a * 100).toFixed(1) + '%' : '—'; })()}</td><td class="small muted">訂單行狀態為「取消」的比例</td></tr>
+  </table></div>`;
+};
+
+/* =====================================================================
    指標參數設定：158 項，取自「各單位判斷標準設定表.xlsx」設定總覽
    欄位：序號、單位、類別、代碼、項目、說明、建議值、修正值、依據、備註
    ===================================================================== */
@@ -1187,7 +1267,7 @@ const USERS0 = [
 ];
 const U_UNITS = ['集團', '總經理室', '商品營運處', '窗簾營運部', '窗簾開發部', '商業設計部', '研發中心', '專案管理課', 'BOM 組', '研發文管課', '流程管理師', '市場調研與商品行銷', '家紡營運部'];
 /* 檢視者或其他角色可額外開放的頁面（不含財務金額） */
-const U_PAGES = [['strategy', '策略執行'], ['pain', '經營痛點'], ['leading', '領先指標'], ['risks', '風險'], ['flow', '流程串接'], ['capacity', '人力負荷'], ['map', '3D 營運地圖']];
+const U_PAGES = [['strategy', '策略執行'], ['pain', '經營痛點'], ['leading', '領先指標'], ['risks', '風險'], ['flow', '流程串接'], ['orders', '訂單與交付'], ['capacity', '人力負荷'], ['map', '3D 營運地圖']];
 const pageNm = k => (U_PAGES.find(x => x[0] === k) || [, k])[1];
 const roleNm = r => (PERM_ROLES.find(x => x[0] === r) || [, r])[1];
 const ulsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (_) { return d; } };
@@ -1664,7 +1744,7 @@ const M3 = (() => {
     flat(15, 52, 240, 40, '#efe9dc', {y: .02});
     decal(-155, -98, '市場與品牌', 4, null, {sub: '第二階段接入'});
     decal(-133, -143.5, '集團支援與治理', 4, null, {sub: '第二階段接入'});
-    decal(-103, 36, '核心價值鏈：訂單・製造・出貨', 4, 'n', {sub: '訂單到出貨 OS01–05：EPICOR API 未開放，第二階段接入'});
+    decal(-103, 36, '核心價值鏈：訂單・製造・出貨', 4, 'n', {sub: LIVE.erp ? '訂單到出貨：ERP 銷售訂單每小時同步（生產段待 ERP 開放）' : '訂單到出貨：ERP 銷售訂單需從本機平台開啟'});
     const obld = (id, x, z, w, d, h, col) => { const u = oById(id), key = 'o:' + id; OPOS[id] = [x, h, z];
       box(x, z, w, d, h, col, {win: true, key});
       BXS.push({x, z, y: h + 1.3, sphere: true, r: 1.3, col: SC[u.risk], w: 2.6, d: 2.6, h: 2.6, noShadow: true});
@@ -1878,7 +1958,8 @@ const M3 = (() => {
       db: () => `<h3>共用資料庫（研發文管課）</h3>${healthRows().slice(0, 6).map(h => li(h.l, `${h.src}：${h.n}`, `${h.at}・${CONN_LBL[h.conn][0]}`, `go('health')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('health')">資料健康</button></div>`,
       line: () => `<h3>研發流程線 RD1 → RD10</h3><div class="note" style="margin-top:0">13 個站點，顏色依平均停留 ÷ 標準天數：≥80% 黃、>100% 紅。站前紙箱數 = 在站件數，紅站有脈動圈與紅旗。</div><div class="acts"><button class="btn pri" onclick="go('flow')">流程串接圖</button></div>`,
       cust: () => { const s = stn('NP08'); return `<h3>北美客戶 A–E ${light(sr(s))}</h3>${row('RD7 客戶確認在站', s.inn + ' 件')}${row('平均停留／標準', s.avg + '／' + s.std + ' 天')}<div class="note">客戶名稱為示意代號。</div>`; },
-      os: () => `<h3>訂單到出貨 OS01–05 ${light('n', '資料未接入')}</h3><div class="note" style="margin-top:0">EPICOR API 尚未開放。v1 在手訂單先用業務 Excel，開放後改接 ERP。</div>`,
+      os: () => LIVE.erp ? `<h3>訂單到出貨 ${light(LIVE.erp.overdue.l)}</h3>${row('未結訂單', LIVE.erp.open.orders + ' 張／' + LIVE.erp.open.lines.toLocaleString() + ' 行')}${row('逾期未出貨', LIVE.erp.overdue.orders + ' 張（未備貨 ' + LIVE.erp.overdue.unpacked.orders + '）')}${row('7 天內到期未備貨', LIVE.erp.due7.orders + ' 張')}${row('準交率（上個月，基準待確認）', LIVE.erp.otd_last ? LIVE.erp.otd_last[5] + '%' : '—')}<div class="note">ERP 銷售訂單每小時同步。生產段（轉單、排程、工單）ERP 尚未開放，先看接單 → 包裝 → 出貨。</div><button class="btn pri" onclick="go('orders')">看訂單與交付</button>`
+        : `<h3>訂單到出貨 OS01–05 ${light('n', '資料未接入')}</h3><div class="note" style="margin-top:0">ERP 銷售訂單需從本機平台開啟才會顯示（.env 要有 ERP_API_KEY）。</div>`,
       fac: () => `<h3>製造處（下游）</h3>${row('NP12 RD10 試量產在站', stn('NP12').inn + ' 件')}<div class="note">monday 沒有 RD10 關卡日期，改用 RD 標準天數 20 工作天（預設，待專案管理課確認）。</div>`
     };
     if (Z[id]) sheet(Z[id]());
@@ -2114,6 +2195,7 @@ const PAGE_HELP = {
   risks: '風險：紅燈風險每週、黃燈每 2 週要更新，沒更新會標「未追蹤」。可看衝擊、可能性、來源、負責人與對策。',
   strategy: '策略執行：依營運方針主軸列出重點項目與里程碑；里程碑逾期超過 14 天為紅，超過 1 個月沒更新為灰。目前是預填範例。',
   leading: '領先指標：詢價、報價、接單的 12 個月漏斗與趨勢。v1 只看趨勢與去年同期，不給燈號。怎麼看：①方向：詢價、報價連續上升，未來營收可能跟上，連續下滑是提早警訊；②轉換率（接單÷報價）：件數變多但轉換率下降，代表成交變差，要追問價格、交期或產品競爭力；③和營收對照：方向相反時兩者並列，由業務或財務說明原因。門檻待資料累積 6 個月後由總經理訂（待確認）。',
+  orders: '訂單與交付：ERP（Epicor）銷售訂單每小時同步。上方 4 格是交付風險：承諾出貨日已過仍未出貨（逾期）、7 天內到期還沒開包裝單、上個月準交率、在手訂單。逾期拆成「未備貨」與「已開包裝單未出貨」，未備貨逾期超過 7 天或前 5 大客戶逾期為紅（門檻預填）。往下是逾期訂單清單、在手依出貨月份、準交率與接單出貨趨勢、客戶動能。客戶一律以 ERP 客戶代號顯示；金額只有財務權限看得到。',
   capacity: '人力負荷：課負荷 = 在手案件加權數 ÷（每人標準件數 × 人數）。本機平台改用 monday 真實在手件數；人數暫以 monday 有在手工作的人數計（AD 未接入）。超過 100% 紅、85～100% 黃；連續 4 週紅會提示資源調度決策 DP-DI-01。',
   standards: '指標參數設定：全部 158 項判斷標準。可篩選、搜尋、看依據；要改數值按「修正」，流程是提出 → 總經理核定。最下方有代碼對照表。',
   users: '帳號與權限：帳號頁維護每個人的角色、負責部門（部主管）與額外可看頁面，不設代理（正式版人員與單位由 AD 同步）；部門負責人頁看每個部由誰負責；角色權限頁是各角色能看什麼、能做什麼的對照表，勾選項可以直接切換；所有修改留紀錄。',
@@ -2125,13 +2207,14 @@ const GEN_HELP = ['燈號一律同時有形狀與文字：● 正常、▲ 注�
 const TOUR = {chair: ['home', 'decisions', 'org', 'strategy', 'pain', 'map'], gm: ['home', 'decisions', 'org', 'division', 'flow', 'capacity', 'map', 'standards'],
   get dept() { return ['dept/' + MYDEPT, 'decisions', 'risks', 'capacity', 'flow']; }, pm: ['pm', 'decisions'],
   admin: ['users', 'standards/rd', 'standards/kpi', 'health', 'home', 'org', 'map']};
-const WANT = [['今天要我決定什麼？', 'decisions'], ['哪裡出問題了？', 'home'], ['哪裡出問題了？', 'division'], ['開發案卡在哪一站？', 'flow'], ['哪個課人力過載？', 'capacity'],
+const WANT = [['今天要我決定什麼？', 'decisions'], ['哪裡出問題了？', 'home'], ['哪裡出問題了？', 'division'], ['開發案卡在哪一站？', 'flow'], ['哪些訂單出貨逾期？', 'orders'], ['哪個課人力過載？', 'capacity'],
   ['有哪些風險？', 'risks'], ['各單位怎麼串在一起？', 'org'], ['判斷標準怎麼訂的？', 'standards'], ['誰能看到什麼？', 'users'], ['RD 各站標準幾天？', 'standards/rd'], ['KPI 門檻在哪裡改？', 'standards/kpi'], ['資料有沒有準時進來？', 'health'], ['我的案件狀況？', 'pm'], ['用 3D 看全貌', 'map']];
 const navItems = () => NAV[ROLE].flatMap(([, items]) => items.flatMap(it => it[2] ? it[2].map(x => [x, TN[x]]) : [it]));
 const navHas = r => navItems().some(([x]) => x === r);
 const navName = r => (navItems().find(([x]) => x === r) || [, r])[1];
 const curPg = () => (CUR || location.hash.replace(/^#\//, '') || HOME[ROLE]).split('/')[0];
 
+const B_SHARE = E => E.backlog.top5_share;
 function aiCtx() {
   const fin = canFin(), L = l => LBL[l] || l;
   const noFin = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => !/毛利|營收|USD|NT\$|成本|預算/.test(k + v)));
@@ -2141,6 +2224,12 @@ function aiCtx() {
     頁面說明: [...new Set(navItems().map(([r]) => r.split('/')[0]))].map(k => `${navName(k) || k}｜${PAGE_HELP[k] || ''}`), 通用: GEN_HELP};
   if (LIVE.ecr) c.工程變更 = {全程週期中位數: LIVE.ecr.leadtime.median, 目標工作天: LIVE.ecr.leadtime.target, 站點: LIVE.ecr.stations.map(x => ({站點: x.c + ' ' + x.n, 負責: x.o, 在站: x.inn, 平均停留: x.avg, 標準: x.std, 超時: x.ov})), 進行中: LIVE.ecr.cases.map(x => ({編號: x.id, 站點: x.st, 變更原因: x.cust, 燈號: L(x.l), 原因: x.why, 停留天數: x.days}))};
   if (LIVE.dr) c.設計開發申請 = {各課: Object.fromEntries(Object.entries(LIVE.dr.teams).map(([t, T]) => [t, {準時率: T.ontime, 站點: T.stations.map(x => ({站點: x.c + ' ' + x.n, 在站: x.inn, 平均停留: x.avg, 標準: x.std, 超時: x.ov}))}])), 進行中: LIVE.dr.cases.map(x => ({編號: x.id, 課別: x.team, 站點: x.st, 申請單位: x.cust, 燈號: L(x.l), 原因: x.why, 停留天數: x.days}))};
+  if (LIVE.erp) { const E = LIVE.erp, O = E.overdue;
+    c.訂單與交付 = {說明: 'ERP 銷售訂單彙總；客戶以 ERP 代號表示' + (fin ? '' : '；此身分不可看金額'), 未結: E.open, 逾期: {訂單: O.orders, 行: O.lines, 燈號: L(O.l), 原因: O.why, 天數分布: O.buckets, 未備貨: O.unpacked.orders + ' 張', 已開包裝單未出貨: O.packed.orders + ' 張', 前5大客戶未備貨: O.top5.orders + ' 張', ...(fin ? {金額USD: O.usd} : {})},
+      七天內到期未備貨: E.due7.orders + ' 張', 準交率: E.otd.filter(x => x[1]).map(x => `${x[0]} ${x[3]}%（${x[1]} 行）`), 前5大客戶占在手: B_SHARE(E) + '%',
+      客戶動能: E.cust_trend.map(x => `${x.c}${x.top5 ? '（前5大）' : ''} 近4季出貨變化 ${pctTxt(x.pct)}，最後下單 ${x.last_days} 天前`),
+      ...(fin ? {在手USD: E.backlog.usd, 在手依出貨月: E.backlog.months, 接單USD近12月: E.intake.slice(-13).map(x => `${x[0]} ${x[1]}`)} : {}),
+      逾期訂單前10: O.list.slice(0, 10).map(x => `${x.o}｜客戶 ${x.c}｜逾期 ${x.d} 天｜${x.unp ? '未備貨' : '已開包裝單'}${fin ? '｜USD ' + x.usd : ''}`)}; }
   c.開發案 = CASES.map(x => ({編號: x.id, 名稱: x.nm, 客戶: LIVE.on ? undefined : x.cust, 站點: x.st, 單位: x.unit, 交期: x.due, 燈號: L(x.l), 原因: x.why, 停留天數: x.days, 標準天數: x.std}));
   c.決策 = DECISIONS.filter(d => fin || !finDec(d)).map(d => ({編號: d.id, 決策點: d.dp, 事項: d.t, 裁示層級: d.lv, 時限工作天: d.sla, 剩餘工作天: d.left, 狀態: d.st, 燈號: L(d.l), 事實: fin ? d.facts : noFin(d.facts), 選項: d.opts, 建議: d.rec, 升級紀錄: d.esc}));
   if (!fin && DECISIONS.some(finDec)) c.決策備註 = '另有財務類決策，此身分不可看';
@@ -2375,9 +2464,25 @@ function applyLive(d) {
   if (b && !b.dataset.live) { b.dataset.live = 1; b.insertAdjacentHTML('beforeend', ` <b>研發流程 RD1～RD10、工程變更 ECR、設計開發申請、各課人力負荷與開發案清單已改用 monday 真實資料</b>（<span id="liveAt"></span> 同步）。`); }
   const a = document.getElementById('liveAt'); if (a) a.textContent = fmtTs(d.synced_at);
 }
+function applyErp(e, st) {
+  LIVE.erpState = st || LIVE.erpState; if (!e) return;
+  LIVE.erp = e;
+  for (const g of PAIN) for (const i of g.items) if (i.ind[0] && /^訂單到出貨|^未出貨逾期/.test(i.ind[0][0])) i.ind = [['未出貨逾期訂單（ERP）', `${e.overdue.orders} 張（未備貨 ${e.overdue.unpacked.orders}）`, e.overdue.l]];
+  const b = document.querySelector('.demo');
+  if (b && !b.dataset.erp) { b.dataset.erp = 1; b.insertAdjacentHTML('beforeend', ` <b>訂單與交付已改用 ERP 真實資料</b>（<span id="erpAt"></span>）。`); }
+  const a = document.getElementById('erpAt'); if (a) a.textContent = 'ERP ' + fmtTs(e.source.importedAt);
+}
 async function liveLoad() {
   if (!(window.CF_LOCAL && CF_LOCAL.sync)) return;
-  try { const j = await (await fetch('/api/data/rd')).json(); LIVE.state = j.state; if (j.data) { applyLive(j.data); route(); } else if (j.state && j.state.running) setTimeout(liveLoad, 5000); } catch (_) {}
+  try { const j = await (await fetch('/api/data/rd')).json(); LIVE.state = j.state; applyErp(j.erp, j.erp_state);
+    if (j.data) applyLive(j.data);
+    if (j.data || j.erp) route();
+    if ((!j.data && j.state && j.state.running) || (!j.erp && j.erp_state && j.erp_state.running)) setTimeout(liveLoad, 15000); } catch (_) {}
+}
+async function erpSync(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+  try { const j = await (await fetch('/api/data/erp-sync', {method: 'POST'})).json(); applyErp(j.erp, j.erp_state); } catch (_) {}
+  route();
 }
 async function liveSync(btn) {
   if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
