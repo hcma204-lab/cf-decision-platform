@@ -2235,7 +2235,7 @@ const M3 = (() => {
     addEventListener('resize', st.onResize);
     st.toastT = setTimeout(() => st && st.root.querySelector('.toast').classList.add('open'), 900);
     st.raf = requestAnimationFrame(frame);
-    act('legend');                                 // 圖例預設打開；點物件會換成明細，按 ✕ 關閉，左下「ⓘ 圖例」可再打開
+    // 圖例不自動彈出（2026-12-18 使用者指示）：需要時點左下「ⓘ 圖例」打開
   }
   function stop() { if (!st) return; cancelAnimationFrame(st.raf); clearTimeout(st.toastT); removeEventListener('resize', st.onResize); st = null; }
   function closeSheet() { if (st) st.root.querySelector('.sheet').classList.remove('open'); }
