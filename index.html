@@ -178,6 +178,13 @@ main.full{padding:0}
 .m3 .lb{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:auto;cursor:pointer;will-change:transform}
 .m3 .sg{background:rgba(255,255,255,.94);border-radius:8px;padding:3px 8px 3px 7px;font-size:11.5px;box-shadow:0 2px 8px rgba(60,50,90,.15);border-left:4px solid var(--c,#999);display:flex;align-items:center;gap:5px}
 .m3 .sg b{font-size:12.5px}
+.m3 .sg.stn{padding:2px 7px 2px 6px;font-size:11px;gap:4px}
+.m3.far .sg.stn .lt{display:none}
+.m3 .sg.stn.f{background:#edf1fa}.m3 .sg.stn.b{background:#e8f5eb}
+.m3 .sg .ct{background:#f0eef6;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700;color:var(--ink)}
+.m3 .ln{border-radius:8px;padding:4px 10px;font-size:12px;display:flex;gap:6px;align-items:baseline;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.m3 .ln.f{background:#5f6f96}.m3 .ln.b{background:#3f8a55}
+.m3 .ln .nm{font-size:11px;opacity:.9}
 .m3 .sg:hover,.m3 .bn:hover{outline:2px solid var(--accent)}
 .m3.far .sg .nm{display:none}
 .m3 .bdg{background:var(--crit);color:#fff;border-radius:9px;font-size:10.5px;padding:0 6px;font-weight:700}
@@ -210,7 +217,8 @@ main.full{padding:0}
 .m3 .tl button small{display:block;font-size:10.5px;color:var(--ink2)}
 .m3 .tl button:hover{background:#f0eef6}
 .m3 .tl .sep{width:1px;height:30px;background:#cfcade;margin:0 5px;flex:none}
-.m3 .tl .grp{writing-mode:vertical-rl;font-size:10.5px;color:var(--ink2);letter-spacing:2px;padding:0 2px;flex:none}
+.m3 .tl .grp{writing-mode:vertical-rl;font-size:10.5px;color:#fff;letter-spacing:2px;padding:4px 2px;flex:none;border-radius:5px;margin-right:2px}
+.m3 .tl .grp.f{background:#5f6f96}.m3 .tl .grp.b{background:#3f8a55}
 .m3 .tl button{min-width:44px}
 .m3 .toast{left:50%;top:12px;transform:translate(-50%,-160%);transition:transform .35s;padding:9px 12px;display:flex;gap:10px;align-items:center;cursor:pointer;max-width:430px;border-left:4px solid var(--crit)}
 .m3 .toast.open{transform:translate(-50%,0)}
@@ -1758,7 +1766,8 @@ const M3 = (() => {
   const STC = ['#9bb8e8','#b7a5e3','#f0b79a','#8fd0c0','#f2a6b3','#f3d37f','#a7cbe8','#c1dca0','#9bb8e8','#b7a5e3','#f0b79a','#8fd0c0','#f2a6b3','#f3d37f','#c1dca0'];
   const SHORT = ['申請','派工','RD1~2','RD3','RD4','RD5','RD6','RD7','申請','計畫','RD8','RD9','RD10','PM確認','結案'];
   // 站點 x 座標：前段 8 站（客戶下單前）在左、後段 7 站（客戶確認下單後）在右，中間留「客戶下單」分隔
-  const NFRONT = 8, STX = i => i < NFRONT ? -94 + i * 12.6 : 9 + (i - NFRONT) * 14.2, SPLIT = (STX(NFRONT - 1) + STX(NFRONT)) / 2;
+  // 前段（尚未下單）、後段（客戶已下單）分兩條平行的線，兩條對齊同一格、站距 28：畫面上相鄰兩站與上下兩條線的落差都大於名牌高度，名牌不會疊
+  const NFRONT = 8, LZ = {f: 2, b: 21}, STX = i => i < NFRONT ? -98 + i * 28 : -98 + (i - NFRONT) * 28, STZ = i => i < NFRONT ? LZ.f : LZ.b;
   // 各課（示意）：人數由「每人標準件數 × 人數 = 課負荷」反推，只供版面討論
   const UN = [
     {id:'s1', n:'業務一課', d:'curt', ppl:6, load:78, inn:'23', red:0, yel:2},
@@ -1875,27 +1884,29 @@ const M3 = (() => {
     [80, 85, 90, 95].forEach(x => box(x, -87.9, 2.4, .1, .35, '#7ee08f', {y: 4.6, noShadow: true}));
     decal(77, -100.5, '共用資料庫', 3.6);
 
-    // 研發流程線
-    flat(0, 9, 206, 24, '#ece8f3', {y: .02});
-    flat(0, 8, 200, 3.6, '#8f8aa6', {h: 1.1, top: '#a8a3bd'});
-    decal(-98, 23.4, '研發流程線　RD1 → RD10', 3.4);
-    decal(-97, -1.6, '前段・客戶下單前的開發需求', 2.6);
-    decal(SPLIT + 3, -1.6, '後段・客戶確認下單後的完整計畫', 2.6);
+    // 研發流程線：前段（尚未下單）、後段（客戶已下單）兩條線，底色區分
+    const LN = {f: {z: LZ.f, n: '前段・尚未下單', sub: 'RD1～RD7 開發需求', g: '#e6ebf6', belt: '#8f9bb8', top: '#a9b4cf'},
+                b: {z: LZ.b, n: '後段・客戶已下單', sub: 'PM 完整計畫：RD8～RD10 → 結案', g: '#e1f1e4', belt: '#7fa889', top: '#9cc4a6'}};
+    for (const k of ['f', 'b']) { const L = LN[k];
+      flat(0, L.z + 3, 224, 16, L.g, {y: .03});
+      flat(0, L.z, 212, 3.4, L.belt, {h: 1.1, top: L.top});
+      flat(-109, L.z + 3, 8, 16, k === 'f' ? '#5f6f96' : '#3f8a55', {y: .04, key: 'z:line'});
+      decal(-104.5, L.z - 4.2, `${L.n}　${L.sub}`, 2.7, null, {col: k === 'f' ? '#4a5a80' : '#2f6e42'}); }
     STATIONS.forEach((s, i) => {
-      const x = STX(i), l = sr(s), key = 'st:' + s.c, up = i % 2; SPOS[s.c] = [x, 8];
-      box(x, 8, 5.2, 6, 5.4, s.nodata ? '#cfcfcf' : STC[i], {key, alpha: s.nodata ? .75 : 1});
-      box(x, 8, 1.8, 1.8, .5, '#555', {y: 5.4, noShadow: true});
-      BXS.push({x, z: 8, y: 6.9, sphere: true, r: 1, col: SC[l], w: 2, d: 2, h: 2, noShadow: true});
-      if (l === 'r') { RGS.push({x, z: 8, r: 4.6, col: SC.r, anim: true}); box(x + 2.8, 5.2, .25, .25, 6.5, '#666', {noShadow: true}); box(x + 3.8, 5.2, 2, .12, 1.3, SC.r, {y: 5.1, noShadow: true}); }
-      else RGS.push({x, z: 8, r: 4.4, col: SC[l], alpha: .55});
+      const x = STX(i), z = STZ(i), l = sr(s), key = 'st:' + s.c; SPOS[s.c] = [x, z];
+      box(x, z, 6, 6, 5.4, s.nodata ? '#cfcfcf' : STC[i], {key, alpha: s.nodata ? .75 : 1});
+      box(x, z, 1.8, 1.8, .5, '#555', {y: 5.4, noShadow: true});
+      BXS.push({x, z, y: 6.9, sphere: true, r: 1, col: SC[l], w: 2, d: 2, h: 2, noShadow: true});
+      if (l === 'r') { RGS.push({x, z, r: 4.6, col: SC.r, anim: true}); box(x + 2.8, z - 2.8, .25, .25, 6.5, '#666', {noShadow: true}); box(x + 3.8, z - 2.8, 2, .12, 1.3, SC.r, {y: 5.1, noShadow: true}); }
+      else RGS.push({x, z, r: 4.4, col: SC[l], alpha: .55});
       const n = Math.min(s.inn, 18);
-      for (let k = 0; k < n; k++) box(x + (k % 3 - 1) * 1.4, 14.6 + (Math.floor(k / 3) % 2) * 1.4, 1.15, 1.15, 1.15, '#d9b98b', {y: Math.floor(k / 6) * 1.2, key, top: '#e8cca2'});
-      lab(x, 10.5 + up * 3.2, 8, `${light(l, '')}<b>${SHORT[i]}</b><span class="nm">${s.c}</span>`, 'sg', 'base', key, {c: SC[l]});
-      lab(x, .5, 18.5 + up * 2.6, `<b>${s.n}</b>・${s.avg == null ? `${s.inn} 件・無關卡日期` : `${s.inn} 件・${(s.avg / s.std).toFixed(2)}×`}`, 'dt', 'data', key);
+      for (let k = 0; k < n; k++) box(x + (k % 3 - 1) * 1.4, z + 6.6 + (Math.floor(k / 3) % 2) * 1.4, 1.15, 1.15, 1.15, '#d9b98b', {y: Math.floor(k / 6) * 1.2, key, top: '#e8cca2'});
+      const nm = s.n.replace(SHORT[i], '').replace(/^[\s（(]+|[）)]+$/g, '').trim();
+      // 前段名牌掛在藍線上方、後段名牌掛在綠線下方：兩條線的名牌各自成一排，不會交錯
+      const bk = i >= NFRONT;
+      lab(x, bk ? .3 : 10.5, bk ? z + 9.6 : z, `${light(l, '')}<b>${SHORT[i]}</b>${nm ? `<span class="nm">${nm}</span>` : ''}<span class="ct">${s.inn}</span>`, 'sg stn ' + (bk ? 'b' : 'f'), 'base', key, {c: SC[l], below: bk});
+      lab(x, bk ? .3 : .5, bk ? z + 15.5 : z + 10, s.avg == null ? `${s.c}・${s.inn} 件・無關卡日期` : `${s.c}・${s.inn} 件・${(s.avg / s.std).toFixed(2)}×`, 'dt', 'data', key);
     });
-    [3, 13].forEach(z => box(SPLIT, z, .6, .6, 8, '#6b6880', {noShadow: true}));
-    box(SPLIT, 8, .6, 10.6, .6, '#6b6880', {y: 8, noShadow: true});
-    lab(SPLIT, 9.6, 8, '<b>客戶下單</b>・進入後段', 'dt', 'base', 'z:line');
 
     // 集團其他單位（第二階段接入；內容沿用組織流程地圖的範例資料）
     flat(-10, -132, 250, 30, '#ebe6dc', {y: .02});
@@ -1980,7 +1991,7 @@ const M3 = (() => {
     const c = st.ctx, k = st.k * st.dpr / 10, o = P(f.x, f.y, f.z);
     c.save(); c.setTransform(k * st.c, k * SP * st.s, -k * st.s, k * SP * st.c, st.dpr * o[0], st.dpr * o[1]);
     c.textBaseline = 'middle'; c.font = `700 ${f.size * 10}px "Microsoft JhengHei","PingFang TC",sans-serif`;
-    c.fillStyle = 'rgba(70,62,84,.78)'; c.fillText(f.text, 0, 0);
+    c.fillStyle = f.col || 'rgba(70,62,84,.78)'; c.fillText(f.text, 0, 0);
     if (f.l) { const w = f.stack ? 0 : c.measureText(f.text + '  ').width; c.font = `700 ${f.size * 8}px "Microsoft JhengHei",sans-serif`;
       c.fillStyle = {g: '#0a8a1d', y: '#b07d00', r: '#c2282c', n: '#7a7a7a', x: '#7a7a7a'}[f.l];
       c.fillText({g: '● ', y: '▲ ', r: '■ ', n: '○ ', x: '○ '}[f.l] + (f.l === 'x' ? '保留' : LBL[f.l]), w, f.stack ? f.size * 10 : 0); }
@@ -2016,8 +2027,8 @@ const M3 = (() => {
     st.c = Math.cos(st.yaw); st.s = Math.sin(st.yaw); HITS = [];
     FLS.forEach(drawFlat);
     const movers = [];
-    for (let k = 0; k < 8; k++) { const x = -98 + ((st.t * 5 + k * 25) % 196); if (STATIONS.some((s, i) => Math.abs(x - STX(i)) < 3.4) || Math.abs(x - SPLIT) < 1.5) continue;
-      movers.push({x, z: 8, y: 1.1, w: 1.3, d: 1.3, h: 1.1, col: '#e8c99b', top: '#f2d9b0', noShadow: true}); }
+    for (let k = 0; k < 12; k++) { const z = k % 2 ? LZ.b : LZ.f, x = -104 + ((st.t * 5 + k * 17) % 208); if (STATIONS.some((s, i) => STZ(i) === z && Math.abs(x - STX(i)) < 3.8)) continue;
+      movers.push({x, z, y: 1.1, w: 1.3, d: 1.3, h: 1.1, col: '#e8c99b', top: '#f2d9b0', noShadow: true}); }
     const all = BXS.concat(movers);
     all.forEach(b => { if (!b.noShadow && !b.sphere && b.h > .5) drawShadow(b); });
     RGS.forEach(drawRing);
@@ -2026,10 +2037,21 @@ const M3 = (() => {
     if (st.show.arcs) ARS.forEach(a => { if (st.show.data || a.l !== 'g') drawArc(a); });
     st.root.classList.toggle('far', st.k < st.home.k * 1.35);
     const gv = st.k < (st.home.k + st.ghome.k) / 2;
+    const vis = [], placed = [], fk = st.root.classList.contains('far') ? 1 : 0;
     for (const L of LBS) {
       const on = st.show[L.grp] && !(L.far && !gv) && !(L.near && gv); if (on !== L.on) { L.el.style.display = on ? '' : 'none'; L.on = on; }
       if (!on) continue;
-      const p = P(L.x, L.y, L.z); L.el.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-100%)`;
+      L.p = P(L.x, L.y, L.z); vis.push(L);
+    }
+    // 名牌避讓：研發流程站名一律顯示；其他名牌壓到站名時先隱藏（拉近或滑過物件仍可看）
+    vis.sort((a, b) => b.pri - a.pri);
+    for (const L of vis) {
+      const sz = L.sz || (L.sz = []); if (!sz[fk]) { const w = L.el.offsetWidth, h = L.el.offsetHeight; if (w) sz[fk] = [w, h]; }
+      const [w, h] = sz[fk] || [0, 0], x0 = L.p[0] - w / 2, y0 = L.below ? L.p[1] : L.p[1] - h, x1 = x0 + w, y1 = y0 + h, top = L.pri >= 5;
+      const show = top || !w || !placed.some(q => x0 < q[2] + 3 && x1 > q[0] - 3 && y0 < q[3] + 2 && y1 > q[1] - 2);
+      if (top && w) placed.push([x0, y0, x1, y1]);
+      if (L.hid !== !show) { L.el.style.visibility = show ? '' : 'hidden'; L.hid = !show; }
+      L.el.style.transform = `translate(${L.p[0].toFixed(1)}px,${L.p[1].toFixed(1)}px) translate(-50%,${L.below ? '0' : '-100%'})`;
     }
   }
   function frame(now) {
@@ -2058,7 +2080,7 @@ const M3 = (() => {
     return {room: '處長室', meet: '會議室', db: '共用資料庫', line: '研發流程線', cust: '北美客戶 A–E', os: '訂單到出貨（資料未接入）', fac: '製造處（下游）'}[id] || '';
   }
   function fly(to) { st.anim = {t0: performance.now(), from: {tx: st.tx, tz: st.tz, k: st.k, yaw: st.yaw}, to: {tx: st.tx, tz: st.tz, k: st.k, yaw: st.yaw, ...to}}; }
-  const REG = {curt: [-75, -39], dev: [-27, -39], bd: [18, -39], di: [70, -39], line: [0, 10], down: [15, 64], mkt: [-140, -45], sup: [0, -128]};
+  const REG = {curt: [-75, -39], dev: [-27, -39], bd: [18, -39], di: [70, -39], line: [0, 12], down: [15, 64], mkt: [-140, -45], sup: [0, -128]};
 
   function sheet(html) { const el = st.root.querySelector('.sheet'); el.innerHTML = `<button class="mb sx" onclick="M3.closeSheet()" aria-label="關閉">✕</button>` + html; el.classList.add('open'); }
   const row = (a, b) => `<div class="row2"><span>${a}</span><b>${b}</b></div>`;
@@ -2083,7 +2105,7 @@ const M3 = (() => {
     }
     if (t === 'st') {
       const s = stn(id), l = sr(s), cs = CASES.filter(c => c.st.startsWith(id)), own = ARCS.filter(a => a[1] === id && a[0].startsWith('u:')).map(a => unit(a[0].slice(2)).n);
-      fly({tx: SPOS[id][0], tz: 12, k: Math.max(st.k, st.home.k * 2.4)});
+      fly({tx: SPOS[id][0], tz: SPOS[id][1] + 4, k: Math.max(st.k, st.home.k * 2.4)});
       return sheet(`<div class="small muted">${s.c}・${s.o}${own.length ? '・' + own.join('、') : ''}</div><h3>${s.n} ${light(l, s.nodata ? '無關卡日期' : undefined)}</h3>
         ${row('標準天數', s.std + ' 工作天')}${row('在站件數', s.inn + ' 件')}${row('平均停留', s.avg == null ? '—' : s.avg + ' 天（' + (s.avg / s.std).toFixed(2) + '×）')}${row('超時件數', s.ov + ' 件')}
         ${s.nodata ? '<div class="note">monday 沒有本站關卡日期，平台改用 RD 標準天數（預設 20）判斷。</div>' : ''}
@@ -2115,7 +2137,7 @@ const M3 = (() => {
       room: () => `<h3>處長室（總經理兼）・待處級決策</h3>${DECISIONS.filter(d => d.lv === '處長').map(d => li(d.l, d.t, d.st, `go('decision/${d.id}')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('decisions')">決策清單</button></div>`,
       meet: () => `<h3>會議室</h3><div class="note" style="margin-top:0">週會與決策會議。正式版可列出本週會議要決的事項與上週決議的後續行動。</div><div class="acts"><button class="btn" onclick="go('decisions')">決策清單</button></div>`,
       db: () => `<h3>共用資料庫（研發文管課）</h3>${healthRows().slice(0, 6).map(h => li(h.l, `${h.src}：${h.n}`, `${h.at}・${CONN_LBL[h.conn][0]}`, `go('health')`)).join('')}<div class="acts"><button class="btn pri" onclick="go('health')">資料健康</button></div>`,
-      line: () => `<h3>研發流程線 RD1 → RD10</h3><div class="note" style="margin-top:0">15 個站點：左邊前段 8 站是客戶下單前的開發需求，過了「客戶下單」分隔柱是後段 7 站（業務申請 → PM 計畫與派工 → RD8～RD10 → PM 確認計畫 → 業務結案）。顏色依平均停留 ÷ 標準天數：≥80% 黃、>100% 紅。站前紙箱數 = 在站件數，紅站有脈動圈與紅旗。</div><div class="acts"><button class="btn pri" onclick="go('flow')">流程串接圖</button></div>`,
+      line: () => `<h3>研發流程線 RD1 → RD10</h3><div class="note" style="margin-top:0">15 個站點分兩條線：上面藍色是<b>前段・尚未下單</b> 8 站（RD1～RD7 開發需求）；下面綠色是<b>後段・客戶已下單</b> 7 站（業務申請 → PM 計畫與派工 → RD8～RD10 → PM 確認計畫 → 業務結案）。名牌右側數字＝在站件數。顏色依平均停留 ÷ 標準天數：≥80% 黃、>100% 紅。站前紙箱數 = 在站件數，紅站有脈動圈與紅旗。</div><div class="acts"><button class="btn pri" onclick="go('flow')">流程串接圖</button></div>`,
       cust: () => { const s = stn('NP08'); return `<h3>北美客戶 A–E ${light(sr(s))}</h3>${row('RD7 客戶確認在站', s.inn + ' 件')}${row('平均停留／標準', s.avg + '／' + s.std + ' 天')}<div class="note">客戶名稱為示意代號。</div>`; },
       os: () => LIVE.erp ? `<h3>訂單到出貨 ${light(LIVE.erp.overdue.l)}</h3>${row('未結訂單', LIVE.erp.open.orders + ' 張／' + LIVE.erp.open.lines.toLocaleString() + ' 行')}${row('逾期未出貨', LIVE.erp.overdue.orders + ' 張（未備貨 ' + LIVE.erp.overdue.unpacked.orders + '）')}${row('7 天內到期未備貨', LIVE.erp.due7.orders + ' 張')}${row('準交率（上個月，基準待確認）', LIVE.erp.otd_last ? LIVE.erp.otd_last[5] + '%' : '—')}<div class="note">ERP 銷售訂單每小時同步。生產段（轉單、排程、工單）ERP 尚未開放，先看接單 → 包裝 → 出貨。</div><button class="btn pri" onclick="go('orders')">看訂單與交付</button>`
         : `<h3>訂單到出貨 OS01–05 ${light('n', '資料未接入')}</h3><div class="note" style="margin-top:0">ERP 銷售訂單需從本機平台開啟才會顯示（.env 要有 ERP_API_KEY）。</div>`,
@@ -2149,7 +2171,7 @@ const M3 = (() => {
         <div class="sec">線條與流程</div>
         ${lg(dash(SC.g) , '交接串聯（順暢）', '哪個課負責哪個站點、站點與上下游單位怎麼銜接')}
         ${lg(dash(SC.y), '交接串聯（注意）')}${lg(dash(SC.r), '交接串聯（異常）')}
-        ${lg('<span class="small"><b>NP01 → NP15</b></span>', '研發流程站點（輸送帶）', '左邊前段 8 站（客戶下單前）、右邊後段 7 站（客戶確認下單後）；名牌上下交錯避免重疊，打開「全部數據」看站名與件數')}
+        ${lg('<span class="small"><b>NP01 → NP15</b></span>', '研發流程站點（輸送帶）', '藍色線＝前段・尚未下單 8 站，綠色線＝後段・客戶已下單 7 站；名牌右側數字＝在站件數。名牌重疊時先顯示站點，拉近就會出現其他名牌')}
         <div class="lg-n">左側「交接串聯」「風險與決策」可開關這兩類圖層；點地圖上任何物件都會開啟明細。</div>`);
     }
     if (a === 'zin') fly({k: Math.min(st.k * 1.4, st.home.k * 6)});
@@ -2184,7 +2206,8 @@ const M3 = (() => {
     if (view === 'group') Object.assign(st, {tx: st.ghome.tx, tz: st.ghome.tz, k: st.ghome.k});
     const lb = root.querySelector('.lbs');
     lb.innerHTML = '';
-    for (const L of LBS) { L.near = /^(u|st|risk|dec):|^z:(room|line)$/.test(L.key); const el = document.createElement('div'); el.className = 'lb ' + L.cls; el.innerHTML = L.html; if (L.key) el.dataset.go = L.key;
+    for (const L of LBS) { L.near = /^(u|st|risk|dec):|^z:(room|line)$/.test(L.key);
+      L.pri = L.key === 'z:line' ? 6 : L.key.startsWith('st:') ? 5 : /^(risk|dec):/.test(L.key) ? 4.5 : L.key.startsWith('u:') ? 4 : L.grp === 'data' ? 1 : 2; const el = document.createElement('div'); el.className = 'lb ' + L.cls; el.innerHTML = L.html; if (L.key) el.dataset.go = L.key;
       if (L.c) el.style.setProperty('--c', L.c); if (L.tip) el.dataset.tip = L.tip; lb.appendChild(el); L.el = el; L.on = true; }
     let down = null;
     st.cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -2318,7 +2341,7 @@ function appsReset() {
 }
 P.map = () => {
   const red = STATIONS.filter(s => M3.sr(s) === 'r').length, pend = DECISIONS.filter(d => !d.st.startsWith('已')).length;
-  const chips = STATIONS.map((s, i) => `${i === 0 ? '<span class="grp">前段</span>' : ''}${i === 8 ? '<span class="sep"></span><span class="grp">後段</span>' : ''}<button data-st="${s.c}" style="--c:${M3.SC[M3.sr(s)]}" data-tip="${s.c} ${s.n}<br>在站 ${s.inn}・停留 ${s.avg ?? '—'}／${s.std} 天"><b>${M3.SHORT[i]}</b><small>${s.inn} 件</small></button>`).join('');
+  const chips = STATIONS.map((s, i) => `${i === 0 ? '<span class="grp f">未下單</span>' : ''}${i === 8 ? '<span class="sep"></span><span class="grp b">已下單</span>' : ''}<button data-st="${s.c}" style="--c:${M3.SC[M3.sr(s)]}" data-tip="${s.c} ${s.n}<br>在站 ${s.inn}・停留 ${s.avg ?? '—'}／${s.std} 天"><b>${M3.SHORT[i]}</b><small>${s.inn} 件</small></button>`).join('');
   return `<div class="m3" id="m3"><canvas aria-label="商品營運處 3D 營運地圖"></canvas><div class="lbs"></div>
   <div class="hud glass ttl"><div class="k">商品營運處・RD 新品開發</div><h3>3D 營運地圖</h3>
     <span class="mp r">紅燈案件 11／50</span><span class="mp">超時站點 ${red} 站</span><span class="mp pre">示意資料</span><span class="mp">其他單位：第二階段</span></div>
