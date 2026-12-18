@@ -393,8 +393,8 @@ const DEPTS = [
   {id:'curt', name:'窗簾營運部', light:'y', reason:'營收預算達成 92%（< 95%）；需求退單率 18%', fin:true},
   {id:'dev',  name:'窗簾開發部', light:'r', reason:'紅燈案件占在手 22%（11／50 件）；嚴重逾期 2 件'},
   {id:'bd',   name:'商業設計部', light:'g', reason:'KPI、案件、風險皆正常'},
-  {id:'rdc',  name:'研發中心',   light:'n', reason:'基層流程尚未建立，v1 資料不足'},
-  {id:'di',   name:'直屬單位',   light:'y', reason:'BOM 組負荷 112%（連續 2 週）'},
+  {id:'rdc',  name:'研發中心',   light:'n', reason:'材料研發課、機構研發課基層流程尚未建立，v1 資料不足'},
+  {id:'di',   name:'直屬單位',   light:'y', reason:'專案管理課：BOM 組負荷 112%（連續 2 週）'},
   {id:'hf',   name:'家紡營運部', light:'x', reason:'保留，v1 尚未接入'}
 ];
 const KPI = {
@@ -825,13 +825,80 @@ function heatmap() {
   return h + '</div>';
 }
 
-P.dept = (id) => {
+/* 部底下的單位（依 2026 組織架構 0922）：直屬單位 3 個、研發中心 2 個；KPI 歸屬依「指標參數設定」各課 K 項 */
+const ecrLead = () => LIVE.ecr && LIVE.ecr.leadtime && LIVE.ecr.leadtime.median != null ? LIVE.ecr.leadtime : null;
+const ecrPct = () => { const e = ecrLead(); return e ? Math.round((e.median / (e.target || 13) - 1) * 100) : null; };
+const pctL = p => p == null ? 'n' : p > 20 ? 'r' : p > 0 ? 'y' : 'g';
+const SUBU = {
+  di: [
+    {id: 'pm', n: '專案管理課', head: '許筑貽', note: '含 BOM 組；BOM 組負荷與參數（L3-2）歸專案管理課', caps: ['專案管理課（PM）', 'BOM 組'], cases: c => c.unit === '專案管理課',
+     kpi: () => { const k = KPI.di; const p = ecrPct(), e = ecrLead();
+       return [k[0], {n: '逾期里程碑數（每月）', v: '—', l: 'n', th: '0 綠／1–2 黃／≥3 紅', t: [], note: 'v1 資料不足'},
+         e ? {n: 'ECR 全程週期 vs 目標 13 工作天', v: (p > 0 ? '+' : '') + p + '%', l: pctL(p), th: '超 ≤20% 黃／>20% 紅', t: [], live: `monday 真實資料：近 12 個月中位數 ${e.median} 工作天（${e.n} 張）`} : k[1]]; }},
+    {id: 'dcc', n: '研發文管課', head: '馬洪鈞', note: '數位化導入、圖面／BOM／ECN 發行', caps: ['研發文管課'], cases: c => c.unit === '研發文管課',
+     kpi: () => { const p = ecrPct(), e = ecrLead();
+       return [e ? {n: 'ECN 發行時效（申請 → ECN）', v: e.median + ' 工作天', l: pctL(p), th: '目標 13 工作天；超 ≤20% 黃／>20% 紅', t: [], live: `monday 真實資料：近 12 個月中位數（${e.n} 張）`}
+                 : {n: 'ECN 發行時效（申請 → ECN）', v: '—', l: 'n', th: '目標 13 工作天；超 ≤20% 黃／>20% 紅', t: [], note: '需從本機平台開啟'},
+         KPI.di[2], {n: '各部資料準時入庫率', v: '—', l: 'n', th: '≥95 綠／90–95 黃／<90 紅', t: [], note: 'v1 資料不足'}]; }},
+    {id: 'mr', n: '市場調研小組', head: '', note: 'monday 沒有看板，v1 顯示資料不足（2026-12-14 決定）', caps: [], cases: () => false,
+     kpi: () => [{n: '市場趨勢報告準時率', v: '—', l: 'n', th: '≥90 綠／80–90 黃／<80 紅', t: []}, {n: '商機轉開發案比例', v: '—', l: 'n', th: '只看趨勢，不給燈號', t: []}]}
+  ],
+  rdc: [
+    {id: 'mat', n: '材料研發課', head: '童媄霜', note: '材料研發課工作進度表 0 筆，v1 資料不足', caps: [], cases: () => false,
+     kpi: () => [{n: '前瞻研發案里程碑達成率', v: '—', l: 'n', th: '≥85 綠／70–85 黃／<70 紅', t: []}, {n: '研發預算執行率 vs 進度', v: '—', l: 'n', th: '差距 ≤10 綠／10–20 黃／>20 紅', t: []}]},
+    {id: 'mech', n: '機構研發課', head: '謝昌宇', note: '機構研發課在 monday 沒有工作區，v1 資料不足', caps: [], cases: () => false,
+     kpi: () => [{n: '前瞻研發案里程碑達成率', v: '—', l: 'n', th: '≥85 綠／70–85 黃／<70 紅', t: []}, {n: '研發預算執行率 vs 進度', v: '—', l: 'n', th: '差距 ≤10 綠／10–20 黃／>20 紅', t: []}]}
+  ]
+};
+const subCaps = u => CAP.filter(c => u.caps.includes(c.u));
+/* 部燈號＝底下各單位最嚴重者（U1 彙總），原因列出有燈的單位 */
+function syncSubDepts() {
+  for (const id in SUBU) {
+    const d = DEPTS.find(x => x.id === id); if (!d) continue;
+    const ls = SUBU[id].map(u => [u, subLight(d, u)]), bad = ls.filter(([, l]) => l === 'r' || l === 'y');
+    d.light = ls.some(([, l]) => l === 'r') ? 'r' : ls.some(([, l]) => l === 'y') ? 'y' : ls.some(([, l]) => l === 'g') ? 'g' : 'n';
+    d.reason = bad.length ? bad.map(([u, l]) => `${u.n}：${subReason(d, u)}`).join('；') : d.light === 'n' ? SUBU[id].map(u => u.n).join('、') + '基層流程尚未建立，v1 資料不足' : '各單位 KPI、負荷、風險皆正常';
+  }
+}
+const subRisks = (d, u) => RISKS.filter(r => r.u === u.n || (r.u === d.name && (r.own || '').startsWith(u.n)));
+function subLight(d, u) {
+  const ls = u.kpi().map(k => k.l).concat(subCaps(u).map(c => c.load > 100 ? 'r' : c.load >= 85 ? 'y' : 'g'), subRisks(d, u).map(r => r.l)).filter(l => 'gyr'.includes(l));
+  return ls.includes('r') ? 'r' : ls.includes('y') ? 'y' : ls.length ? 'g' : 'n';
+}
+function subReason(d, u) {
+  const why = [];
+  for (const k of u.kpi()) if (k.l === 'r' || k.l === 'y') why.push(`${k.n} ${k.v}`);
+  for (const c of subCaps(u)) if (c.load >= 85) why.push(`${c.u}負荷 ${c.load}%`);
+  return why.length ? why.join('；') : subLight(d, u) === 'n' ? u.note : 'KPI、負荷、風險皆正常';
+}
+const subTabs = (d, cur) => `<div class="tabs" role="tablist" aria-label="${d.name}單位" style="margin:-4px 0 14px"><button role="tab" class="${cur ? '' : 'on'}" onclick="go('dept/${d.id}')">總覽（${SUBU[d.id].length} 個單位）</button>${SUBU[d.id].map(u => `<button role="tab" class="${cur === u.id ? 'on' : ''}" onclick="go('dept/${d.id}/${u.id}')">${u.n} ${light(subLight(d, u), '')}</button>`).join('')}</div>`;
+const kpiTable = (ks, finHide) => `<table><tr><th>指標</th><th class="num">本期</th><th>燈號</th><th>12 個月趨勢</th><th>門檻（試行中）</th></tr>
+   ${ks.map(k => `<tr><td>${k.n}${k.live ? `<div class="small"><span class="pill cn-live">${k.live}</span></div>` : k.note ? `<div class="small muted">${k.note}</div>` : ''}</td><td class="num">${finHide(k) ? FIN_LOCK : k.v}</td><td>${light(k.l)}</td><td>${finHide(k) || !k.t.length ? '' : spark(k.t)}</td><td class="small muted">${k.th}</td></tr>`).join('')}</table>`;
+function deptSub(d, sid) {
+  const list = SUBU[d.id], u = list.find(x => x.id === sid);
+  const crumb = `<div class="crumb">商品營運處 › <a href="#/dept/${d.id}">${d.name}</a>${u ? ' › ' + u.n : ''}</div>`;
+  if (!u) {
+    return crumb + `<h2>${d.name} ${light(d.light)}</h2><p class="sub">部燈號取底下各單位最嚴重者。${d.name}底下有 ${list.length} 個單位，點單位看各自的 KPI、案件、負荷與風險。</p>${subTabs(d, '')}
+    <div class="grid g${list.length}">${list.map(x => { const l = subLight(d, x); return `<div class="card click bar-l ${l}" onclick="go('dept/${d.id}/${x.id}')"><b>${x.n}</b>${x.head ? `<span class="small muted">・${x.head}</span>` : ''}<div style="margin:4px 0">${light(l)}</div>
+      <div class="small muted">${subReason(d, x)}</div><table style="margin-top:8px">${x.kpi().map(k => `<tr><td class="small">${k.n}</td><td class="num small">${k.v}</td><td>${light(k.l, '')}</td></tr>`).join('')}
+      ${subCaps(x).map(c => `<tr><td class="small">負荷：${c.u}</td><td class="num small">${c.load}%</td><td>${light(c.load > 100 ? 'r' : c.load >= 85 ? 'y' : 'g', '')}</td></tr>`).join('')}</table></div>`; }).join('')}</div>`;
+  }
+  const l = subLight(d, u), cs = CASES.filter(u.cases), rs = subRisks(d, u), caps = subCaps(u);
+  return crumb + `<h2>${u.n} ${light(l)}</h2><p class="sub">${subReason(d, u)}${u.note && l !== 'n' ? `。${u.note}` : ''}</p>${subTabs(d, u.id)}
+  <div class="card"><h3>KPI</h3>${kpiTable(u.kpi(), () => false)}</div>
+  ${cs.length ? `<div class="card" style="margin-top:14px"><h3>進行中案件（依燈號排序）</h3>${caseTable(cs)}</div>` : ''}
+  <div class="grid g2" style="margin-top:14px">
+   <div class="card"><h3>負荷</h3>${caps.length ? capBars(caps) : `<div class="note">${u.note}</div>`}</div>
+   <div class="card"><h3>風險與待決</h3><table>${rs.map(r => `<tr class="click" onclick="riskDrawer('${r.id}')"><td>${r.t}</td><td>${light(r.l)}</td></tr>`).join('') || '<tr><td class="muted">無</td></tr>'}</table></div>
+  </div>`;
+}
+P.dept = (id, sub) => {
   const d = DEPTS.find(x => x.id === id) || DEPTS[1];
   const ks = KPI[d.id] || [];
   const myCases = d.id === 'dev' ? CASES.filter(c => c.unit === '窗簾開發部') : d.id === 'di' ? CASES.filter(c => c.unit === '專案管理課') : [];
   const caps = CAP.filter(c => c.d === d.name);
   const finHide = x => x.fin && !canFin() && !(ROLE === 'dept' && d.id === MYDEPT);
-  if (d.id === 'rdc') return `<div class="crumb">商品營運處 › ${d.name}</div><h2>${d.name}</h2><div class="card">${light('n')} 基層流程尚未建立（機構研發課無工作區、材料研發課工作進度表 0 筆），v1 顯示資料不足。判斷標準已在設定表預先訂好，流程建立後直接套用。</div>`;
+  if (SUBU[d.id]) return deptSub(d, sub);
   return `<div class="crumb">商品營運處 › ${d.name}</div><h2>${d.name} ${light(d.light)}</h2><p class="sub">${d.reason}</p>
   <div class="card"><h3>KPI</h3><table><tr><th>指標</th><th class="num">本期</th><th>燈號</th><th>12 個月趨勢</th><th>門檻（試行中）</th></tr>
    ${ks.map(k => `<tr><td>${k.n}</td><td class="num">${finHide(k) ? FIN_LOCK : k.v}</td><td>${light(k.l)}</td><td>${finHide(k) ? '' : spark(k.t)}</td><td class="small muted">${k.th}</td></tr>`).join('')}</table></div>
@@ -2186,7 +2253,7 @@ const PAGE_HELP = {
   home: '集團總覽：預設只看例外。最上方「需要注意的例外」與「待我決策」是今天該處理的事；往下依序是 ① 經營成果、② 策略執行、③ 領先指標，以及經營痛點與各處燈號。點卡片或數字可以下鑽到明細。',
   org: '組織流程地圖：三條泳道（市場與品牌、核心價值鏈、集團支援與治理）顯示各單位燈號與彼此的流向，卡關的路段標紅。點單位看指標、未結問題與決策點；點上方黑條看董事長、總經理（兼處長）的待決策。商品營運處是第一階段，其他單位是第二階段示意。',
   division: '商品營運處駕駛艙：各部燈號取 KPI、案件、風險三者最嚴重者，並寫出原因與件數。往下看跨部交接卡點 Top 5、風險熱圖、品質、人力負荷與待處級決策；點部門卡片進入部級頁。',
-  dept: '部級頁：本部 KPI（含近 12 個月趨勢）、進行中案件依燈號排序（紅燈會寫原因）、各課負荷，以及本部風險與待決策。',
+  dept: '部級頁：本部 KPI（含近 12 個月趨勢）、進行中案件依燈號排序（紅燈會寫原因）、各課負荷，以及本部風險與待決策。直屬單位（專案管理課、研發文管課、市場調研小組）與研發中心（材料研發課、機構研發課）先看單位總覽，點單位再看該單位自己的 KPI、案件、負荷與風險；部燈號取底下各單位最嚴重者。',
   pain: '經營痛點：總經理提出的 12 項痛點，依 BD、BDA、PM、開發分組，每項對應到可以量測的指標與目前燈號；點一項看指標說明。',
   flow: '流程串接：研發流程 NP01～NP13 共 13 站。站點顏色依「平均停留 ÷ 標準天數」：達 80% 黃、超過 100% 紅。點站點看卡在那一站的案件。',
   decisions: '決策：依時限排序的決策清單，超過時限會自動升級上一層（部主管 2、處級 3、總經理 5 個工作天；處級由總經理兼任處長裁示）。點一筆看事實、選項、建議與升級紀錄，並在明細頁裁示。',
@@ -2437,13 +2504,13 @@ addEventListener('popstate', e => { CUR = (e.state && e.state.r) || null; route(
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#/"]'); if (a) { e.preventDefault(); go(a.getAttribute('href').slice(2)); } });
 function route() {
   const h = CUR || location.hash.replace(/^#\//, '') || HOME[ROLE];
-  const [pg, arg] = h.split('/');
+  const [pg, arg, sub] = h.split('/');
   const fn = P[pg] || P[HOME[ROLE]];
-  syncStations();
+  syncStations(); syncSubDepts();
   M3.stop();
   renderNav(pg === 'unit' ? 'map' : arg ? pg + '/' + arg : pg);  // 單位管理頁歸在營運地圖下
   $('#main').classList.toggle('full', fn === P.map);
-  $('#main').innerHTML = fn(arg);
+  $('#main').innerHTML = fn(arg, sub);
   subNav(arg ? pg + '/' + arg : pg, fn === P.map);
   closeAll(); hideTip(); bindCharts(); window.scrollTo(0, 0);
   if (fn === P.map) M3.start(arg);
